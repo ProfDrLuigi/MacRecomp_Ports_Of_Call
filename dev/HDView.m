@@ -757,9 +757,18 @@ static void signCaptions(CGContextRef ctx,int height){
     CGContextRestoreGState(ctx);
 }
 
-// The warehouse lettering belongs to the dock, behind the ropes and cargo.
-// Follow the slope of the boards and leave a little wood grain in the paint.
-static void warehouseLettering(CGContextRef ctx){
+// Paint the names into the background once, behind the ropes and cargo.
+static void dockLettering(CGContextRef ctx){
+    // Align the name with the upper hull plate, just aft of the anchor.
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx,274.5,HEIGHT-103.8);
+    CGContextScaleCTM(ctx,1,-1);
+    CGContextConcatCTM(ctx,CGAffineTransformMake(1.09,-0.092,-0.035,1,0,0));
+    CGContextSetAlpha(ctx,0.90);
+    words(ctx,@"AEGIS",CGRectMake(-9.8,-3.15,19.6,6.3),6.05,0xfff7e6,YES);
+    CGContextRestoreGState(ctx);
+
+    // Follow the slope of the warehouse boards and let the wood grain show.
     CGContextSaveGState(ctx);
     CGContextTranslateCTM(ctx,217,HEIGHT-94.4);
     CGContextScaleCTM(ctx,1,-1);
@@ -915,7 +924,7 @@ static Artwork loadArtwork(NSString *folder,int id,int w,int h,CGColorSpaceRef s
         }
         CGContextDrawImage(ctx,destination,img);
         if(id==0||id==8)screenCaptions(ctx,folder,id,german);
-        if(id==9)warehouseLettering(ctx);
+        if(id==9)dockLettering(ctx);
         if(id==34){
             // The enamel in the PNG has alpha values of 252..254.
             // Back the solid plate only, keeping the open rigging intact.

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Ports of Call · Handbuch</title>
+<style>
+:root{color-scheme:light;--ink:#112f40;--blue:#065f70;--gold:#ab6c2b;--border:#d9dedb;--night:#0c2434;--paper:#fcfbf7;--size:17px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+button,input{font:inherit;color:inherit}
+button{border:none;background:none;cursor:pointer;padding:7px 11px;border-radius:6px}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid #efae4b;outline-offset:1px}
+header,.toolbar,header>div,#controls,.overhead,footer,.languages{display:flex;align-items:center}
+header,.toolbar{height:64px;background:var(--night);color:#eaf2f4;gap:14px;padding:0 23px;border-bottom:1px solid #bd9147}
+header strong{font:700 23px Georgia,serif;color:#fff4d9;letter-spacing:-.7px;white-space:nowrap}
+header svg{width:32px;height:34px;margin-right:10px}
+header>span{border-left:1px solid #50636d;padding-left:14px;font-weight:500;letter-spacing:.3px}
+#controls{margin-left:auto;gap:12px}
+.languages{padding:3px;background:#041621;border:1px solid #435866;border-radius:8px}
+.languages select{background:#041621;color:#fff4d9;font:inherit;border:0;padding:4px;max-width:145px}
+@media(max-width:550px){header strong{display:none}}
+header button:hover,.toolbar button:not(:disabled):hover{background:#2f4859}
+#original,#back{border:1px solid #87969b;font-size:13px}
+#zoom{display:flex;gap:2px}
+#zoom button{font-weight:600;width:34px;padding:5px 2px}
+#grid{display:grid;grid-template-columns:252px minmax(0,1fr);height:calc(100vh - 64px)}
+aside{background:#edf1f0;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.search{padding:19px 15px 9px}
+input{display:block;width:100%;border:1px solid #c1cdcf;background:white;padding:9px 10px;border-radius:7px;outline:none}
+#nav{padding:0 10px 24px;overflow:auto}
+.navlabel,.eyebrow{font-size:11px;font-weight:700;letter-spacing:1.55px;color:#566b74;text-transform:uppercase}
+.navlabel{margin:17px 9px 8px}
+#nav button{display:flex;align-items:baseline;gap:9px;padding:9px 8px;text-align:left;width:100%;line-height:1.3}
+#nav button span{font-size:11px;letter-spacing:.6px;color:#647981;font-variant-numeric:tabular-nums}
+#nav button b{font-weight:500}
+#nav button:hover{background:#dde7e6}
+#nav button.on{background:#125667;color:white}
+#nav button.on span{color:#f7d8a1}
+#nav button.on b{font-weight:600}
+#nav small{float:right;margin-left:auto}
+#scroll{overflow:auto;scroll-padding-top:20px}
+article{max-width:818px;margin:auto;padding:34px clamp(28px,5vw,64px) 25px;font-size:var(--size);line-height:1.58;overflow-wrap:break-word}
+.overhead{justify-content:space-between;margin-bottom:12px;gap:12px}
+.eyebrow{color:#915521}
+#counter{font-size:12px;color:#597079;font-variant-numeric:tabular-nums}
+h1,h2,p{margin:0}
+h1{font:700 2.22em/1.1 Georgia,serif;letter-spacing:-1.1px;margin-bottom:18px;color:#102f41}
+h2{font-size:1.17em;line-height:1.28;margin:1.36em 0 .45em;letter-spacing:-.36px;color:#14596a}
+p{margin:.75em 0}
+.lead{font-size:1.07em;line-height:1.52;color:#496270;margin-top:-3px}
+.note{padding:12px 16px;margin:18px 0;border-left:3px solid #c59242;background:#f6efdf;font-size:.94em}
+.note+.note{margin-top:-6px}
+.row{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--border);padding:7px 0;margin:0;font-size:.95em}
+.row strong{min-width:55px;flex-shrink:0;color:#11596a}
+figure{margin:20px 0}
+figure button{display:block;width:100%;padding:0;cursor:zoom-in}
+figure img{display:block;width:100%;border-radius:8px;box-shadow:0 3px 9px #102e421c}
+figcaption{font-size:.77em;line-height:1.45;margin:10px 0;color:#52666e}
+mark{background:#ffe5a0;border-radius:2px;color:#102233}
+footer{border-top:1px solid #cccfc6;justify-content:space-between;margin-top:30px;padding:13px 0;gap:8px}
+footer button{font-size:14px;color:#0b5b69;font-weight:600}
+footer button:not(:disabled):hover{background:#e2edea}
+#overlay{position:fixed;inset:0;background:#081823;z-index:5;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+.toolbar{justify-content:center;flex-shrink:0}
+#back{position:absolute;left:18px}
+#imageArea{width:100%;height:100%;padding:14px;overflow:auto;text-align:center}
+#plate{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+#plate.large{height:auto;width:185%;max-width:none;cursor:zoom-out;display:block}
+#openNav{display:none}
+@media(max-width:850px){#grid{grid-template-columns:215px minmax(0,1fr)}article{padding:25px}header{padding:0 13px;gap:9px}#nav button{font-size:13px}header>span{display:none}}
+@media(max-width:680px){#grid{display:block}#openNav{display:block}#scroll{height:100%}aside{display:none;position:absolute;top:64px;bottom:0;left:0;width:278px;z-index:2;box-shadow:0 6px 23px #09203066}aside.open{display:flex}
+#zoom{display:none}header strong{font-size:18px}header svg{display:none}header{padding:0 6px;gap:1px}#controls{gap:4px}#back{position:static}.toolbar{padding:0 6px;gap:5px}.languages button{padding:6px}}
+</style>
+<header>
+<button id="openNav" aria-label="Menu">☰</button>
+<div><svg viewBox="0 0 34 36" fill="none" stroke="#efc270" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="5" r="3.5"/><path d="M17 9v24M9 13h16M3 19q1 11 14 14 13-3 14-14M1 24l2-5 5 3m18 0 5-3 2 5"/></svg><strong>Ports of Call</strong></div><span id="book"></span>
+<div id="controls"><div id="zoom"><button id="smaller">A−</button><button id="larger">A+</button></div><button id="original">Original</button><div class="languages" id="languages"><select id="language"></select></div></div>
+</header>
+<div id="grid"><aside id="side"><div class="search"><input type="search" id="search" autocomplete="off" spellcheck="false"></div><nav id="nav"></nav></aside>
+<main id="scroll"><article>
+<div class="overhead"><div class="eyebrow" id="section"></div><div id="counter"></div></div>
+<h1 id="title"></h1><div id="body"></div>
+<footer><button id="prev"></button><button id="next"></button></footer>
+</article></main></div>
+<div id="overlay" role="dialog" aria-modal="true" hidden>
+<div class="toolbar"><button id="back"></button><button id="left">❮</button><span id="folio"></span><button id="right">❯</button></div>
+<div id="imageArea"><img alt="" id="plate"></div>
+</div>
+<script>
+'use strict';
+const chapters=__CHAPTERS__;
+const scans=[];
+const views=__VIEWS__;
+const $=id=>document.getElementById(id);
+const {codes,names,ui}=__LANGUAGES__;
+const locked=location.hash.startsWith('#app-');
+$('languages').hidden=locked;
+names.forEach((name,i)=>$('language').add(new Option(name,i)));
+let lang=Math.max(0,codes.indexOf(location.hash.replace(/^#(app-)?/,''))), chapter=0, size=17, page=0, focusBefore=null;
+const pick=key=>ui[key][lang];
+const cat=i=>i<2?'macOS':i<11?pick('Spielhandbuch'):pick('Originalausgabe');
+const norm=s=>s.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/ς/g,'σ');
+const two=i=>String(i).padStart(2,'0');
+const query=()=>$('search').value.trim();
+function element(tag,parent,text){
+  const node=document.createElement(tag);parent.appendChild(node);
+  if(text!==undefined)node.textContent=text;
+  return node
+}
+function styled(node,text){
+  const key=norm(query());
+  text.split('**').forEach((value,i)=>{
+    const dest=i%2?element('strong',node):node;
+    let rest=value, at;
+    while(key && (at=norm(rest).indexOf(key))>=0){
+      dest.append(rest.slice(0,at)); element('mark',dest,rest.slice(at,at+key.length));rest=rest.slice(at+key.length)
+    }
+    dest.append(rest)
+  })
+}
+function matches(){
+  const q=norm(query());
+  const score=i=>{
+    const c=chapters[i];
+    if(norm(c.title[lang]).includes(q))return 0;
+    return c.body.some(p=>p[0]==='*'&&norm(p[lang+1]).includes(q))?1:2
+  };
+  return chapters.map((c,i)=>i).filter(i=>{
+    const c=chapters[i];return !q||[c.title[lang],...c.body.map(p=>p[lang+1])].some(t=>norm(t.replace(/\*\*/g,'')).includes(q))
+  }).sort((a,b)=>score(a)-score(b))
+}
+function nav(){
+  const n=$('nav');n.textContent='';
+  const found=matches();
+  if(query()){
+    const count=found.length;
+    const message=pick('Gefundene Kapitel')+' · '+count;
+    element('p',n,count?message:pick('Keine Treffer')).className='navlabel'
+  }
+  for(let i of found){
+    if(!query()&&[0,2,11].includes(i))element('div',n,cat(i)).className='navlabel';
+    const button=element('button',n);button.className=i===chapter?'on':'';
+    if(i===chapter)button.setAttribute('aria-current','page');
+    element('span',button,two(i+1));element('b',button,chapters[i].title[lang]);
+    button.onclick=()=>go(i)
+  }
+}
+function go(i,keepOpen=false){
+  if(i<0||i>=chapters.length)return;
+  chapter=i;nav();
+  if(!keepOpen){
+    $('side').classList.remove('open');
+    const active=$('nav').querySelector('.on');if(active)active.scrollIntoView({block:'nearest'});
+  }
+  const c=chapters[i], body=$('body');
+  $('title').textContent=''; styled($('title'),c.title[lang]);body.textContent='';
+  $('counter').textContent=two(i+1)+'   /   '+two(chapters.length);
+  $('section').textContent=cat(i)+'   ·   '+pick('Kapitel')+' '+two(i+1);
+  $('prev').disabled=i===0;$('next').disabled=i===chapters.length-1;
+  $('prev').textContent=i?'‹  '+chapters[i-1].title[lang]:'';
+  $('next').textContent=i<chapters.length-1?chapters[i+1].title[lang]+'  ›':'';
+  for(let row of c.body){
+    const type=row[0],txt=row[1+lang];
+    if(type==='@'){
+      const fig=element('figure',body), b=element('button',fig), img=element('img',b);
+      img.alt=txt;img.src=views[lang][row[row.length-1]];img.style.aspectRatio='1.6';
+      b.onclick=()=>showImage(0,img.src,txt);
+      styled(element('figcaption',fig),txt);continue
+    }
+    const p=element(type==='*'?'h2':'p',body);
+    if(type==='-'){
+      p.className='row';let [k,t]=txt.split('   ');styled(element('strong',p),k);styled(element('span',p),t)
+    }else{
+      p.className=type==='!'?'note':type==='>'?'lead':'';styled(p,txt)
+    }
+  }
+  $('scroll').scrollTop=0;
+  let hit=body.querySelector('h2 mark')||body.querySelector('mark');if(hit&&!$('title').querySelector('mark'))hit.scrollIntoView({block:'center'});
+}
+function setLanguage(l){
+  if(!$('overlay').hidden)closeImage();
+  if(!Number.isInteger(l)||!codes[l])return;
+  lang=l;document.documentElement.lang=codes[l];
+  $('language').value=String(l); $('language').setAttribute('aria-label',pick('Sprache'));
+  $('openNav').setAttribute('aria-label',pick('Inhalt'));
+  $('original').textContent=pick('Original');
+  $('left').setAttribute('aria-label',pick('‹ Zurück'));
+  $('right').setAttribute('aria-label',pick('Weiter'));
+  $('book').textContent=pick('Handbuch');
+  document.title='Ports of Call · '+$('book').textContent;
+  $('search').value='';$('search').placeholder=pick('Handbuch durchsuchen');
+  $('search').setAttribute('aria-label',$('search').placeholder);
+  $('original').title=pick('Deutsches Original ansehen');
+  $('smaller').title=pick('Schrift verkleinern');$('larger').title=pick('Schrift vergrößern');
+  $('back').textContent=pick('‹ Zurück');go(chapter)
+}
+function showImage(p,src,alt){
+  if($('overlay').hidden)focusBefore=document.activeElement;
+  page=p;$('plate').className='';$('plate').src=p?scans[p-1]:src;
+  $('folio').textContent=p?pick('Original')+' (DE) · '+p+' / '+scans.length:chapters[chapter].title[lang];
+  $('plate').alt=alt||$('folio').textContent;
+  $('left').hidden=$('right').hidden=!p;
+  $('left').disabled=p<=1;$('right').disabled=p>=scans.length;
+  $('overlay').hidden=false;$('imageArea').scrollTop=$('imageArea').scrollLeft=0;$('back').focus()
+}
+function closeImage(){$('overlay').hidden=true;$('plate').removeAttribute('src');if(focusBefore)focusBefore.focus()}
+function move(delta){
+  if(!$('overlay').hidden){if(page&&page+delta>=1&&page+delta<=scans.length)showImage(page+delta)}
+  else go(chapter+delta)
+}
+$('language').onchange=e=>{if(!locked)setLanguage(Number(e.target.value))};
+$('next').onclick=$('right').onclick=()=>move(1);$('prev').onclick=$('left').onclick=()=>move(-1);
+$('plate').onclick=()=>$('plate').classList.toggle('large');
+$('back').onclick=closeImage;
+$('original').hidden=true;
+$('openNav').onclick=()=>$('side').classList.toggle('open');
+$('search').oninput=()=>{let found=matches();go(found.length?found[0]:chapter,true)};
+function font(delta){
+  size=Math.max(14,Math.min(25,size+delta));document.documentElement.style.setProperty('--size',size+'px');
+  $('smaller').disabled=size===14;$('larger').disabled=size===25
+}
+$('smaller').onclick=()=>font(-1);$('larger').onclick=()=>font(1);
+function findText(){if(!$('overlay').hidden)closeImage();if(innerWidth<=680)$('side').classList.add('open');$('search').focus();$('search').select()}
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='f'){e.preventDefault();findText();return}
+  if(e.key==='Escape'){
+    if(!$('overlay').hidden)closeImage();
+    else{$('search').value='';go(chapter);$('search').blur()}return
+  }
+  if(e.target===$('language'))return;
+  if(e.target===$('search')){
+    if(e.key==='Enter'){const m=matches();if(m.length)go($('side').classList.contains('open')?m[0]:m[(m.indexOf(chapter)+1)%m.length])}
+    return
+  }
+  if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)
+});
+setLanguage(lang)
+</script></html>

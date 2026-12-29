@@ -1,0 +1,118 @@
+"""Build the macOS app with game files from a local Amiga copy."""
+import argparse
+import base64
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from amiga import read_game
+
+ROOT = Path(__file__).resolve().parent
+BUILD = ROOT / 'build'
+MEMORY = '44ddc6bb208a9479b2d9397abc41c059d4760dcf1df34c2b673090a80ad3e618'
+OPTIONAL = {
+    'pictures-de.dat': '88920aa3f14525d338303e10a38bc7dae2e26e5f74d10829cfeef7729cb41714',
+    'topaz8-header.bin': '65b0aaace450d39ed8f9e0a1c8d1ea672c7870b51a736c86eb6badc2f484e63c',
+    'topaz8-locations.bin': '12592729c0dec2942d4059f6ee83a216be4bbeaf4a7795aa5b550c0200291e4a',
+    'topaz8-strike.bin': '49316d45458376d6deabb5cde1ce72eec100b2406b40f26ef39e6d019acd43e1',
+}
+
+
+def run(*command):
+    subprocess.run(command, cwd=ROOT, check=True)
+
+
+def guide(destination):
+    # The reader uses the native launcher's language order and strings.
+    strings = ''.join(json.loads(s) for s in (ROOT / 'Translations.inc').read_text().splitlines())
+    catalog = json.loads(strings)
+    guide_dir = ROOT / 'guide'
+    languages = {k: catalog[k] for k in ('codes', 'names', 'ui')}
+    chapters = json.loads((guide_dir / 'mac.json').read_text())
+    views = []
+    for code in languages['codes']:
+        image = guide_dir / (code + '.jpg')
+        if code == 'en':
+            image = ROOT.parent / 'screenshots' / 'world-map.jpg'
+        views.append({'2100': 'data:image/jpeg;base64,' + base64.b64encode(image.read_bytes()).decode()})
+    html = (guide_dir / 'reader.html').read_text()
+    for key, data in [('CHAPTERS', chapters), ('VIEWS', views), ('LANGUAGES', languages)]:
+        value = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', r'<\/')
+        html = html.replace('__' + key + '__', value)
+    destination.parent.mkdir(exist_ok=True)
+    destination.write_text(html)
+
+
+def add_optional(directory, dest):
+    if not directory.is_dir():
+        raise ValueError(f'No such extra resources directory: {directory}')
+    font = [p for p in OPTIONAL if p.startswith('topaz8-')]
+    if sum((directory / p).is_file() for p in font) not in (0, len(font)):
+        raise ValueError('All three optional Topaz files must be supplied together')
+    for key, digest in OPTIONAL.items():
+        p = directory / key
+        if p.is_file():
+            data = p.read_bytes()
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError(f'Unsupported resource: {key}')
+            (dest / key).write_bytes(data)
+    for key in ('Music/Global Routes.m4a', 'Music/Global Horizons.m4a', 'Manual/index.html'):
+        if (directory / key).is_file():
+            (dest / key).parent.mkdir(exist_ok=True)
+            shutil.copyfile(directory / key, dest / key)
+
+
+def build(source, extras):
+    files = read_game(source)
+    program = BUILD / 'PoC' / 'PortsOfCall'
+    program.parent.mkdir(exist_ok=True, parents=True)
+    program.write_bytes(files.pop('PortsOfCall'))
+    run(sys.executable, '-B', 'translate.py')
+    if hashlib.sha256((BUILD / 'memory.bin').read_bytes()).hexdigest() != MEMORY:
+        raise ValueError('The relocated image does not match the supported game')
+    run(sys.executable, '-B', 'universal.py')
+    with tempfile.TemporaryDirectory(dir=BUILD) as temp:
+        app = Path(temp) / 'Ports of Call.app'
+        out = app / 'Contents'
+        (out / 'MacOS').mkdir(parents=True)
+        shutil.copyfile(ROOT / 'Info.plist', out / 'Info.plist')
+        shutil.copy2(BUILD / 'PortsOfCall', out / 'MacOS' / 'PortsOfCall')
+        assets = out / 'Resources'
+        shutil.copytree(ROOT / 'artwork', assets, ignore=shutil.ignore_patterns('.DS_Store'))
+        for name, data in files.items():
+            (assets / name).write_bytes(data)
+        shutil.copyfile(BUILD / 'memory.bin', assets / 'memory.bin')
+        shutil.copyfile(assets / 'pictures.dat', assets / 'pictures-de.dat')
+        guide(assets / 'Manual' / 'index.html')
+        if extras:
+            add_optional(extras, assets)
+        for name, dialect, minimum in [('display', 'metal4.0', '26.0'), ('compat', 'macos-metal2.3', '11.0')]:
+            run('xcrun', '-sdk', 'macosx', 'metal', '-std=' + dialect,
+                '-mmacosx-version-min=' + minimum, ROOT / 'display.metal',
+                '-o', assets / (name + '.metallib'))
+        run('codesign', '--force', '--sign', '-', app)
+        run('codesign', '--verify', '--deep', '--strict', app)
+        final = BUILD / app.name
+        if final.exists():
+            if not (final / 'Contents/MacOS/PortsOfCall').is_file():
+                raise ValueError(f'Unexpected directory at {final}')
+            final.rename(Path(temp) / 'previous.app')
+        app.rename(final)
+    print('Local build:', final)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path, help='English 1.1 OFS ADF or extracted disk directory')
+    parser.add_argument('--extras', type=Path, help='Optional, trusted Mac edition Resources directory')
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error('Use Python without -O so the executable parser can check its input')
+    try:
+        build(args.source, args.extras)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))

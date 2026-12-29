@@ -1,0 +1,52 @@
+# Building Ports of Call for macOS
+
+Run these commands from the repository root on a Mac. Use a recent Xcode with the macOS 26 SDK or newer, the Metal compiler, support for both arm64 and x86_64, and Python 3.10 or later. The macOS deployment target is 11.0. The game selects Metal 4 on supported systems and uses the compatibility renderer elsewhere.
+
+## Local build
+
+```sh
+xcrun -sdk macosx -find metal
+python3 -m venv .venv
+.venv/bin/python -m pip install -r dev/requirements.txt
+.venv/bin/python dev/build.py "$HOME/Downloads/PortsOfCall.adf"
+open "dev/build/Ports of Call.app"
+```
+
+Replace the example path with your copy of the English Amiga 1.1 release. You can also pass a directory containing the extracted game with its original filenames and `fonts/rdk1/` hierarchy. For a disk image, the importer expects an uncompressed 880 KiB Amiga OFS ADF. It never mounts the disk. It checks the SHA-256 of each required file against [the supported file list](amiga.py), so differences in unused sectors or personal saves on the disk do not affect the import.
+
+The supported `PortsOfCall` executable is 177,784 bytes with SHA-256 `8ad78c1fa495bcb35f70d322eccaf59163e0294a885f32ecabb4b1238622f4f3`. If you see a mismatch, check the edition, language and disk format. Builds use the original addressing layout of this specific executable.
+
+## Optional local resources
+
+The standard build uses the disk's own fonts, sound effects and Classic picture set. The nine-language guide covers the first voyage and Mac controls. The HD artwork and guide images are part of this checkout. Some embedded artwork in Classic retains its English labels.
+
+If you have the full Mac edition, you can import its additional resources during the build.
+
+```sh
+.venv/bin/python dev/build.py "$HOME/Downloads/PortsOfCall.adf" \
+  --extras "/Applications/Ports of Call.app/Contents/Resources"
+```
+
+Use a trusted local folder. The importer looks only for the following files. All are optional.
+
+- `pictures-de.dat` for the additional German Classic artwork.
+- `topaz8-header.bin`, `topaz8-locations.bin` and `topaz8-strike.bin` as a set for the system font.
+- `Manual/index.html` for the full offline reader, including the original scans if present.
+- `Music/Global Routes.m4a` and `Music/Global Horizons.m4a` for the map and planning screens respectively.
+
+## How it works
+
+1. [amiga.py](amiga.py) validates disk blocks and the game files. [inspect68.py](inspect68.py) reads and relocates the Amiga executable.
+2. [translate.py](translate.py) uses Capstone to translate reachable 68000 instructions into C. [universal.py](universal.py) builds both architectures and combines them with `lipo`.
+3. [App.m](App.m) provides the launcher, menus and WebKit reader. [Display.m](Display.m) presents the Classic or [HD](HDView.m) frame with Metal. [Localization.m](Localization.m) maps text into the selected language. [Autosave.m](Autosave.m) stores the last valid checkpoint.
+4. [build.py](build.py) compiles both shaders, packages the native app, signs it locally and verifies its signature. The private build tree contains the original data, generated source and executable. Keep `dev/build/` out of source control. Store your original disk and any optional inputs outside the checkout.
+
+## Verification
+
+Run the tests from a graphical session with a Metal device.
+
+```sh
+MTL_HUD_ENABLED=1 .venv/bin/python dev/smoke.py
+```
+
+The test checks the signature and both CPU slices, then runs the native slice for 610 frames in each of three configurations. It covers the default renderer, the compatibility renderer and English Classic mode. Smoke runs use a temporary save directory.

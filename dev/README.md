@@ -1,6 +1,6 @@
 # Building Ports of Call for macOS
 
-Run these commands from the repository root on a Mac. Use a recent Xcode with the macOS 26 SDK or newer, the Metal compiler, support for both arm64 and x86_64, and Python 3.10 or later. The macOS deployment target is 11.0. The game selects Metal 4 on supported systems and uses the compatibility renderer elsewhere.
+These instructions are for developers. Players can use the [ready-to-run Universal app](../README.md#getting-started). Run these commands from the repository root on a Mac. Use a recent Xcode with the macOS 26 SDK or newer, the Metal compiler, support for both arm64 and x86_64, and Python 3.10 or later. The macOS deployment target is 11.0. The game selects Metal 4 on supported systems and uses the compatibility renderer elsewhere.
 
 ## Local build
 
@@ -16,9 +16,20 @@ Replace the example path with your copy of the English Amiga 1.1 release. You ca
 
 The supported `PortsOfCall` executable is 177,784 bytes with SHA-256 `8ad78c1fa495bcb35f70d322eccaf59163e0294a885f32ecabb4b1238622f4f3`. If you see a mismatch, check the edition, language and disk format. Builds use the original addressing layout of this specific executable.
 
+## Release wrapper
+
+The release build embeds the native disk importer, the artwork, music and guide. It reads a local ADF during compilation to produce the native executable. At first launch the user supplies an ADF, a ZIP containing the ADF or the extracted folder. The wrapper validates each file, relocates the program locally and stores the game data outside the signed bundle. It supports stored and deflated entries in ordinary ZIP archives.
+
+```sh
+.venv/bin/python dev/build.py "$HOME/Downloads/PortsOfCall.adf" --wrapper
+MTL_HUD_ENABLED=1 .venv/bin/python dev/smoke.py --wrapper "$HOME/Downloads/PortsOfCall.adf"
+```
+
+Package only `dev/build/wrapper/Ports of Call.app` for distribution. The full local build and generated game files are private. The wrapper test runs a fresh ZIP import with multiple ADFs, an offline restart and a fresh ADF import using separate temporary game data directories.
+
 ## Optional local resources
 
-The standard build uses the disk's own fonts, sound effects and Classic picture set. The nine-language guide covers the first voyage and Mac controls. The HD artwork and guide images are part of this checkout. Some embedded artwork in Classic retains its English labels.
+The private build uses the disk's own fonts, sound effects and Classic picture set. The nine-language guide covers the first voyage and Mac controls. The build bundles the HD artwork, guide images and both soundtrack files from `dev/Music/`. Some embedded artwork in Classic retains its English labels.
 
 If you have the full Mac edition, you can import its additional resources during the build.
 
@@ -32,7 +43,7 @@ Use a trusted local folder. The importer looks only for the following files. All
 - `pictures-de.dat` for the additional German Classic artwork.
 - `topaz8-header.bin`, `topaz8-locations.bin` and `topaz8-strike.bin` as a set for the system font.
 - `Manual/index.html` for the full offline reader, including the original scans if present.
-- `Music/Global Routes.m4a` and `Music/Global Horizons.m4a` for the map and planning screens respectively.
+- `Music/Global Routes.m4a` and `Music/Global Horizons.m4a` to override the built-in tracks for the map and planning screens.
 
 ## How it works
 

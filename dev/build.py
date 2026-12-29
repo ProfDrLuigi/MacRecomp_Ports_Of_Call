@@ -9,11 +9,12 @@ import subprocess
 import sys
 import tempfile
 
-from amiga import read_game
+from amiga import REQUIRED, read_game
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / 'build'
 MEMORY = '44ddc6bb208a9479b2d9397abc41c059d4760dcf1df34c2b673090a80ad3e618'
+MUSIC = ('Global Routes.m4a', 'Global Horizons.m4a')
 OPTIONAL = {
     'pictures-de.dat': '88920aa3f14525d338303e10a38bc7dae2e26e5f74d10829cfeef7729cb41714',
     'topaz8-header.bin': '65b0aaace450d39ed8f9e0a1c8d1ea672c7870b51a736c86eb6badc2f484e63c',
@@ -60,13 +61,21 @@ def add_optional(directory, dest):
             if hashlib.sha256(data).hexdigest() != digest:
                 raise ValueError(f'Unsupported resource: {key}')
             (dest / key).write_bytes(data)
-    for key in ('Music/Global Routes.m4a', 'Music/Global Horizons.m4a', 'Manual/index.html'):
+    for key in ('Manual/index.html', *(f'Music/{name}' for name in MUSIC)):
         if (directory / key).is_file():
             (dest / key).parent.mkdir(exist_ok=True)
             shutil.copyfile(directory / key, dest / key)
 
 
-def build(source, extras):
+def game_manifest():
+    rows = ['static const RequiredFile required[] = {']
+    for path, digest in REQUIRED.items():
+        rows.append(f'    {{"{path}", "{digest}"}},')
+    rows.extend(['};', f'static NSString *const memoryDigest = @"{MEMORY}";'])
+    (BUILD / 'gamefiles.inc').write_text('\n'.join(rows) + '\n')
+
+
+def build(source, extras, wrapper):
     files = read_game(source)
     program = BUILD / 'PoC' / 'PortsOfCall'
     program.parent.mkdir(exist_ok=True, parents=True)
@@ -74,7 +83,9 @@ def build(source, extras):
     run(sys.executable, '-B', 'translate.py')
     if hashlib.sha256((BUILD / 'memory.bin').read_bytes()).hexdigest() != MEMORY:
         raise ValueError('The relocated image does not match the supported game')
-    run(sys.executable, '-B', 'universal.py')
+    if wrapper:
+        game_manifest()
+    run(sys.executable, '-B', 'universal.py', *(['--wrapper'] if wrapper else []))
     with tempfile.TemporaryDirectory(dir=BUILD) as temp:
         app = Path(temp) / 'Ports of Call.app'
         out = app / 'Contents'
@@ -83,11 +94,14 @@ def build(source, extras):
         shutil.copy2(BUILD / 'PortsOfCall', out / 'MacOS' / 'PortsOfCall')
         assets = out / 'Resources'
         shutil.copytree(ROOT / 'artwork', assets, ignore=shutil.ignore_patterns('.DS_Store'))
-        for name, data in files.items():
-            (assets / name).write_bytes(data)
-        shutil.copyfile(BUILD / 'memory.bin', assets / 'memory.bin')
-        shutil.copyfile(assets / 'pictures.dat', assets / 'pictures-de.dat')
+        if not wrapper:
+            for name, data in files.items():
+                (assets / name).write_bytes(data)
+            shutil.copyfile(BUILD / 'memory.bin', assets / 'memory.bin')
         guide(assets / 'Manual' / 'index.html')
+        (assets / 'Music').mkdir()
+        for name in MUSIC:
+            shutil.copyfile(ROOT / 'Music' / name, assets / 'Music' / name)
         if extras:
             add_optional(extras, assets)
         for name, dialect, minimum in [('display', 'metal4.0', '26.0'), ('compat', 'macos-metal2.3', '11.0')]:
@@ -96,7 +110,8 @@ def build(source, extras):
                 '-o', assets / (name + '.metallib'))
         run('codesign', '--force', '--sign', '-', app)
         run('codesign', '--verify', '--deep', '--strict', app)
-        final = BUILD / app.name
+        final = (BUILD / 'wrapper' if wrapper else BUILD) / app.name
+        final.parent.mkdir(exist_ok=True)
         if final.exists():
             if not (final / 'Contents/MacOS/PortsOfCall').is_file():
                 raise ValueError(f'Unexpected directory at {final}')
@@ -109,10 +124,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, help='English 1.1 OFS ADF or extracted disk directory')
     parser.add_argument('--extras', type=Path, help='Optional, trusted Mac edition Resources directory')
+    parser.add_argument('--wrapper', action='store_true', help='Build the release with first-run import')
     args = parser.parse_args()
+    if args.wrapper and args.extras:
+        parser.error('Use --extras only for a private build')
     if not __debug__:
         parser.error('Use Python without -O so the executable parser can check its input')
     try:
-        build(args.source, args.extras)
+        build(args.source, args.extras, args.wrapper)
     except (OSError, ValueError) as error:
         parser.error(str(error))

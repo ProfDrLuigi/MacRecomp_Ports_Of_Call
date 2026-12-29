@@ -12,6 +12,8 @@ __pycache__/
 *.bin
 *.trp
 *.m4a
+!/dev/Music/Global Routes.m4a
+!/dev/Music/Global Horizons.m4a
 *.pdf
 *.o
 *.air

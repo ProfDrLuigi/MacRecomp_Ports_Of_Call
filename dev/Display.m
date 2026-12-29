@@ -207,7 +207,7 @@ API_AVAILABLE(macos(26.0))
     if(!drawable)return NO;
     drawFrame(game,surface);
     if(_hd){
-        if(!artwork)artwork=[[HDView alloc] initWithResources:game->resource german:game->german];
+        if(!artwork)artwork=[[HDView alloc] initWithResources:NSBundle.mainBundle.resourcePath.fileSystemRepresentation german:game->german];
         if(!artwork)return NO;
         [artwork draw:game classic:surface];
         if(artwork.revision!=uploadedRevision){

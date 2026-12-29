@@ -7,6 +7,9 @@
 #import "Localization.h"
 #import "Autosave.h"
 #import "Soundtrack.h"
+#ifdef POC_WRAPPER
+#import "GameImport.h"
+#endif
 
 @interface Display : NSObject
 @property(nonatomic,readonly) CAMetalLayer *layer;
@@ -474,6 +477,36 @@ static NSMenuItem *item(NSMenu *menu,NSString *name,SEL action,NSString *key,id 
     if(sender.action==@selector(showSaves:))return saveFolder!=nil;
     return YES;
 }
+#ifdef POC_WRAPPER
+- (NSURL *)gameDirectory:(NSString *)support {
+    NSURL *directory = [NSURL fileURLWithPath:[support stringByAppendingPathComponent:@"Ports of Call/Amiga-1.1"]
+                                 isDirectory:YES];
+    NSURL *source = nil;
+    if (smoking) {
+        NSString *root = NSProcessInfo.processInfo.environment[@"POC_TEST_ROOT"];
+        if (!root.length) return nil;
+        directory = [NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"Amiga-1.1"] isDirectory:YES];
+        NSString *input = NSProcessInfo.processInfo.environment[@"POC_TEST_INPUT"];
+        if (input.length) source = [NSURL fileURLWithPath:input];
+    }
+    if (POCGameInstalled(directory)) return directory;
+    if (!smoking) {
+        NSOpenPanel *panel = [NSOpenPanel openPanel];
+        panel.title = appText(@"Amiga-Diskette auswählen");
+        panel.message = appText(@"Wähle die englische Amiga-Version 1.1 als ADF, ZIP mit ADF oder entpackten Spielordner.");
+        panel.prompt = appText(@"Importieren");
+        panel.canChooseDirectories = YES;
+        panel.canChooseFiles = YES;
+        panel.allowsMultipleSelection = NO;
+        if ([panel runModal] != NSModalResponseOK) return nil;
+        source = panel.URL;
+    }
+    NSError *error = nil;
+    if (source && POCImportGame(source, directory, &error)) return directory;
+    [self error:error.localizedDescription ?: appText(@"Keine passende Diskette gefunden. Bitte die englische Amiga-Version 1.1 wählen.")];
+    return nil;
+}
+#endif
 - (void)start:(id)sender {
     if(game){[launcher orderOut:nil];[window makeKeyAndOrderFront:nil];[self setPaused:NO];return;}
     NSError *error=nil;
@@ -488,9 +521,26 @@ static NSMenuItem *item(NSMenu *menu,NSString *name,SEL action,NSString *key,id 
     if(![NSFileManager.defaultManager createDirectoryAtPath:saveFolder withIntermediateDirectories:YES attributes:nil error:&error]){
         [self error:error.localizedDescription];return;
     }
+    NSString *resources = NSBundle.mainBundle.resourcePath;
+#ifdef POC_WRAPPER
+    NSURL *directory = [self gameDirectory:support];
+    if (!directory) {
+        if (smoking) exit(1);
+        return;
+    }
+    resources = directory.path;
+#endif
     checkpoint=nil;
     game=calloc(1,sizeof(Game));
-    initGame(game,NSBundle.mainBundle.resourcePath.fileSystemRepresentation,saveFolder.fileSystemRepresentation);
+    initGame(game,resources.fileSystemRepresentation,saveFolder.fileSystemRepresentation);
+    if (game->cpu.fault[0]) {
+        NSString *message = [NSString stringWithUTF8String:game->cpu.fault];
+        disposeGame(game);
+        free(game);
+        game = NULL;
+        [self error:message];
+        return;
+    }
     NSArray *args=NSProcessInfo.processInfo.arguments;
     if(smoking){
         mode.selectedSegment=![args containsObject:@"--classic"];

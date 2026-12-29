@@ -19,6 +19,8 @@ def build(arch, test):
         objects = list(pool.map(lambda page:compile_page(arch,page), pages))
     exe = root/'build'/arch/('Tests' if test else 'PortsOfCall')
     opts = ['-DTEST_SHUTDOWN'] if test else []
+    if '--wrapper' in sys.argv:
+        opts += ['-DPOC_WRAPPER', 'GameImport.m', '-lz']
     run(['clang','-arch',arch,*flags,*opts,'-fobjc-arc','-o',exe,*sources,*objects,
          *[option for fw in frameworks for option in ('-framework',fw)]])
     return exe

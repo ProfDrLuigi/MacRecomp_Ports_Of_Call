@@ -396,6 +396,11 @@ static void fuelGlass(CGContextRef ctx,const uint8_t *indices){
     CGContextRestoreGState(ctx);
 }
 
+// The original plot spans 141 by 124 game units. Keep the centre and
+// vertical scale, and project the live returns into a round HD scope.
+static const CGRect radarPlot = {{17,50},{141,124}};
+static const CGRect radarScope = {{25.5,50},{124,124}};
+
 static void instrument(CGContextRef ctx,int id,BOOL german){
     fill(ctx,id==7?0x774433:0x0c2135);
     CGContextFillRect(ctx,CGRectMake(0,0,320,200));
@@ -433,15 +438,17 @@ static void instrument(CGContextRef ctx,int id,BOOL german){
         dialText(ctx,@"MK IX.3.2   RADAR",14,1,148,17);
         for(int i=0;i<6;i++)button(ctx,CGRectMake(14+i*26,23,14,14),0x095b40,0xc39954);
         rounded(ctx,CGRectMake(188,22,69,16),2,0x071a26,0xc89754);
-        CGRect circle=CGRectMake(17,50,141,124);
+        CGRect circle=radarScope;
         fill(ctx,0x042d27);CGContextFillEllipseInRect(ctx,circle);
         stroke(ctx,0x2ba577,0.45);
         for(int n=1;n<=3;n++){
             float r=n/3.;
-            CGContextStrokeEllipseInRect(ctx,CGRectInset(circle,70.5*(1-r),62*(1-r)));
+            CGContextStrokeEllipseInRect(ctx,CGRectInset(circle,62*(1-r),62*(1-r)));
         }
-        CGContextMoveToPoint(ctx,87.5,50);CGContextAddLineToPoint(ctx,87.5,174);
-        CGContextMoveToPoint(ctx,17,112);CGContextAddLineToPoint(ctx,158,112);
+        CGContextMoveToPoint(ctx,CGRectGetMidX(circle),CGRectGetMinY(circle));
+        CGContextAddLineToPoint(ctx,CGRectGetMidX(circle),CGRectGetMaxY(circle));
+        CGContextMoveToPoint(ctx,CGRectGetMinX(circle),CGRectGetMidY(circle));
+        CGContextAddLineToPoint(ctx,CGRectGetMaxX(circle),CGRectGetMidY(circle));
         CGContextStrokePath(ctx);
         for(int i=0;i<2;i++){
             rounded(ctx,CGRectMake(i?241:201,57,i?15:24,64),1,0x030f19,0xd3984b);
@@ -2495,6 +2502,25 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     }
 }
 
+- (void)radarReturns:(Canvas *)layer {
+    CGContextSaveGState(ctx);
+    CGContextAddEllipseInRect(ctx,radarScope);
+    CGContextClip(ctx);
+    CGContextTranslateCTM(ctx,radarScope.origin.x,radarScope.origin.y);
+    CGContextScaleCTM(ctx,radarScope.size.width/radarPlot.size.width,1);
+    CGContextTranslateCTM(ctx,-radarPlot.origin.x,-radarPlot.origin.y);
+    for(int y=CGRectGetMinY(radarPlot);y<CGRectGetMaxY(radarPlot);y++){
+        for(int x=CGRectGetMinX(radarPlot);x<CGRectGetMaxX(radarPlot);x++){
+            int i=y*WIDTH+x;
+            Cell cell=layer->cells[i];
+            if(cell.picture!=22||cell.original==indices[i]||cell.label||controlArea[i])continue;
+            fill(ctx,indices[i]==0?0x59d9a1:0x24946a);
+            CGContextFillRect(ctx,CGRectMake(x,y,1,1));
+        }
+    }
+    CGContextRestoreGState(ctx);
+}
+
 - (void)paintBase:(Game *)g canvas:(Canvas *)canvas raw:(const uint32_t *)frame {
     [self prepareOverlays:g canvas:canvas];
     uint32_t palette[32];
@@ -2597,7 +2623,8 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
                     source[i]=detail;stride[i]=part.image.width*HDScale;
                 }
             }
-        }else if(id>=0&&art[id].data&&(cell.original==ink||id==1||id==8||id==34||(id==0&&y>=147))){
+        }else if(id>=0&&art[id].data&&(cell.original==ink||id==1||id==8||id==34||
+                  (id==21&&CGRectContainsPoint(radarPlot,CGPointMake(x,y)))||(id==0&&y>=147))){
             source[i]=artPixel(art[id],cell.uv%WIDTH,cell.uv/WIDTH);
             stride[i]=art[id].width*HDScale;
 
@@ -2624,7 +2651,6 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
             if(id==12||id==22||id==11)value=shade(background[i],-6);
             if(waterTile&&(ink==30||ink==31))value=color(0x443d35);
             if(id==12&&v==0x0df)value=color(0x40f3ef);
-            if(id==21&&x>16&&x<159&&y>50&&y<175)value=color(ink==0?0x59d9a1:0x24946a);
             if(id==0&&x>5&&x<248&&y>16&&y<146)value=background[i];
             fallback[i]=value;
         }
@@ -3246,6 +3272,7 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         if(layer->cells[114*WIDTH+124].picture==2)fuelGlass(ctx,indices);
         [self drawPanels:g canvas:layer];
         if(inHarbour)[self harbour:g];
+        if(layer->cells[112*WIDTH+87].picture==22)[self radarReturns:layer];
         [self controls:g captain:captain];
     }
     [self labels:g canvas:layer bridge:bridge];

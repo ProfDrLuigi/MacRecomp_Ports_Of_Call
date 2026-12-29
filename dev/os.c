@@ -137,7 +137,11 @@ static bool pathFor(Game *g,const char *name,char *path,bool write) {
             snprintf(path,PATH_MAX,"%s/%s",g->save,data[j]);
             if(access(path,R_OK)==0)return true;
         }
-        const char *file=j==0&&g->german?"pictures-de.dat":data[j];
+        const char *file=data[j];
+        if (j==0 && g->german) {
+            snprintf(path,PATH_MAX,"%s/pictures-de.dat",g->resource);
+            if (access(path,R_OK)==0) file="pictures-de.dat";
+        }
         snprintf(path,PATH_MAX,"%s/%s",write?g->save:g->resource,file);
         return true;
     }

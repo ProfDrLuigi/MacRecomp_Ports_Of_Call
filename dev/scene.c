@@ -35,6 +35,7 @@ void pictureLoaded(Game *g,uint32_t bm,int id){
     Canvas *c=canvas(g,bm);
     if(!c||id<0||id>=PictureCount)return;
     memset(c->cells,0,sizeof(c->cells));
+    c->sinking=(SinkingFrame){0};
     if(id==0)g->scene->vesselCount=g->scene->harbourCount=0;
     if(id==12)g->scene->manoeuvre=(Manoeuvre){0};
     if(id==21)g->scene->radarDX=g->scene->radarDY=0;
@@ -111,7 +112,9 @@ void captureGlobeMarker(Game *g,int x,int y,int labelX,int labelY,bool homePort)
 }
 void clearLayer(Game *g,uint32_t bm){
     Canvas *c=canvas(g,bm);
-    if(c)memset(c->cells,0,sizeof(c->cells));
+    if(!c)return;
+    memset(c->cells,0,sizeof(c->cells));
+    c->sinking=(SinkingFrame){0};
 }
 void eraseLabels(Game *g,uint32_t bm,int x,int y,int w,int h){
     Canvas *c=canvas(g,bm);
@@ -153,9 +156,39 @@ void fillPanel(Game *g,uint32_t bm,int x,int y,int w,int h,int pen){
         cell->panel=id;
     }
 }
+// The Amiga erases sprites by clearing selected bitplanes. Pixel ownership
+// survives those clears, so tracking the painted cells leaves a trail in HD.
+// Each pass starts with one hull, even while it is completely off screen.
+static void captureSinking(Machine *m,SinkingFrame *frame,int x,int y,int dx,int dy,int w,int h){
+    if(x==216 && w==103 && h==24){
+        frame->podX=dx;
+        frame->podY=dy;
+    }else if(y>=182 && w<=8 && h<=6){
+        if(frame->bubbleCount<MaxAirBubbles)
+            frame->bubbles[frame->bubbleCount++]=(SeaSprite){dx,dy,w,h};
+    }else{
+        // Match the source rectangle for either pose. Use the upright
+        // dimensions throughout the turn to keep the HD hull rigid.
+        *frame=(SinkingFrame){.podX=WIDTH};
+        for(int i=0;i<14;i++){
+            uint32_t pose=A4+0x24c0+16*i;
+            if((int)L(pose)!=x || (int)L(pose+4)!=y)continue;
+            uint32_t upright=A4+0x24c0+16*(i%7);
+            frame->ship=i%7+1;
+            frame->hull=(SeaSprite){dx,dy,L(upright+8),L(upright+12)};
+            break;
+        }
+    }
+}
+
 void copyLayer(Game *g,uint32_t source,int x,int y,uint32_t dest,int dx,int dy,int w,int h,int mode){
     Canvas *src=canvas(g,source),*dst=canvas(g,dest);
     if(!dst)return;
+    if(src && src->cells[0].picture==SinkingSprites+1 && dst->cells[0].picture==SinkingOcean+1){
+        // Only the OR blits are sprites. The other copies restore sea and waves.
+        if(mode==0xe0)captureSinking(&g->cpu,&dst->sinking,x,y,dx,dy,w,h);
+        return;
+    }
     int left=MAX(0,MAX(-x,-dx)),top=MAX(0,MAX(-y,-dy));
     int right=MIN(w,MIN(WIDTH-x,WIDTH-dx)),bottom=MIN(h,MIN(HEIGHT-y,HEIGHT-dy));
     if(left>=right||top>=bottom)return;

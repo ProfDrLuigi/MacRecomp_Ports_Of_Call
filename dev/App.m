@@ -479,17 +479,22 @@ static NSMenuItem *item(NSMenu *menu,NSString *name,SEL action,NSString *key,id 
 }
 #ifdef POC_WRAPPER
 - (NSURL *)gameDirectory:(NSString *)support {
-    NSURL *directory = [NSURL fileURLWithPath:[support stringByAppendingPathComponent:@"Ports of Call/Amiga-1.1"]
+    NSURL *directory = [NSURL fileURLWithPath:[support stringByAppendingPathComponent:@"Ports of Call"]
                                  isDirectory:YES];
     NSURL *source = nil;
     if (smoking) {
         NSString *root = NSProcessInfo.processInfo.environment[@"POC_TEST_ROOT"];
         if (!root.length) return nil;
-        directory = [NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"Amiga-1.1"] isDirectory:YES];
+        directory = [NSURL fileURLWithPath:root isDirectory:YES];
         NSString *input = NSProcessInfo.processInfo.environment[@"POC_TEST_INPUT"];
         if (input.length) source = [NSURL fileURLWithPath:input];
     }
-    if (POCGameInstalled(directory)) return directory;
+    NSError *error = nil;
+    if (POCPrepareGame(directory, &error)) return directory;
+    if (error) {
+        [self error:error.localizedDescription];
+        return nil;
+    }
     if (!smoking) {
         NSOpenPanel *panel = [NSOpenPanel openPanel];
         panel.title = appText(@"Amiga-Diskette auswählen");
@@ -501,7 +506,6 @@ static NSMenuItem *item(NSMenu *menu,NSString *name,SEL action,NSString *key,id 
         if ([panel runModal] != NSModalResponseOK) return nil;
         source = panel.URL;
     }
-    NSError *error = nil;
     if (source && POCImportGame(source, directory, &error)) return directory;
     [self error:error.localizedDescription ?: appText(@"Keine passende Diskette gefunden. Bitte die englische Amiga-Version 1.1 wählen.")];
     return nil;

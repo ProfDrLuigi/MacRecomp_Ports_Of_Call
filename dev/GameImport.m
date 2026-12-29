@@ -227,15 +227,35 @@ static NSDictionary *readImage(NSURL *url) {
     return validFiles(disk) ? disk : nil;
 }
 
-BOOL POCGameInstalled(NSURL *directory) {
-    if (![digest([NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@"memory.bin"]])
-          isEqual:memoryDigest]) return NO;
-    for (unsigned i = 1; i < sizeof(required) / sizeof(*required); i++) {
-        NSString *name = [NSString stringWithUTF8String:required[i].path].lastPathComponent;
-        if (!matches([NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:name]],
-                     required[i].digest)) return NO;
+static NSDictionary<NSString *, NSData *> *installedFiles(NSURL *directory) {
+    NSMutableDictionary *files = [NSMutableDictionary dictionary];
+    for (unsigned i = 0; i < sizeof(required) / sizeof(*required); i++) {
+        NSString *name = i ? [NSString stringWithUTF8String:required[i].path].lastPathComponent : @"memory.bin";
+        NSData *bytes = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:name]];
+        if (i ? !matches(bytes, required[i].digest) : ![digest(bytes) isEqual:memoryDigest]) return nil;
+        files[name] = bytes;
+    }
+    return files;
+}
+
+// The destination also contains Games/ and may contain unrelated files.
+// Write only verified files, one atomic replacement at a time. An interrupted
+// install fails the full manifest check and can be retried on the next launch.
+static BOOL storeGameFiles(NSDictionary<NSString *, NSData *> *files, NSURL *directory, NSError **error) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    if (![fm createDirectoryAtURL:directory withIntermediateDirectories:YES attributes:nil error:error]) return NO;
+    for (NSString *name in files) {
+        NSURL *target = [directory URLByAppendingPathComponent:name];
+        if (![files[name] writeToURL:target options:NSDataWritingAtomic error:error]) return NO;
     }
     return YES;
+}
+
+BOOL POCPrepareGame(NSURL *directory, NSError **error) {
+    if (installedFiles(directory)) return YES;
+    NSURL *legacy = [directory URLByAppendingPathComponent:@"Amiga-1.1" isDirectory:YES];
+    NSDictionary *files = installedFiles(legacy);
+    return files && storeGameFiles(files, directory, error);
 }
 
 BOOL POCImportGame(NSURL *source, NSURL *directory, NSError **error) {
@@ -257,26 +277,5 @@ BOOL POCImportGame(NSURL *source, NSURL *directory, NSError **error) {
         }
     }
 
-    NSFileManager *fm = NSFileManager.defaultManager;
-    NSURL *parent = directory.URLByDeletingLastPathComponent;
-    if (![fm createDirectoryAtURL:parent withIntermediateDirectories:YES attributes:nil error:error]) return NO;
-    NSURL *stage = [parent URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
-    if (![fm createDirectoryAtURL:stage withIntermediateDirectories:NO attributes:nil error:error]) return NO;
-    BOOL ok = YES;
-    for (NSString *name in files) {
-        if (![files[name] writeToURL:[stage URLByAppendingPathComponent:name] options:0 error:error]) {
-            ok = NO;
-            break;
-        }
-    }
-    if (ok) {
-        if ([fm fileExistsAtPath:directory.path]) {
-            ok = [fm replaceItemAtURL:directory withItemAtURL:stage backupItemName:nil
-                              options:NSFileManagerItemReplacementUsingNewMetadataOnly resultingItemURL:nil error:error];
-        } else {
-            ok = [fm moveItemAtURL:stage toURL:directory error:error];
-        }
-    }
-    if (!ok) [fm removeItemAtURL:stage error:nil];
-    return ok;
+    return storeGameFiles(files, directory, error);
 }

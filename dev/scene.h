@@ -15,8 +15,20 @@ typedef struct {
     uint8_t color;
 } Label;
 typedef struct {int x,y,w,h;uint8_t pen;} Panel;
+// The sinking sequence renders alternately into two bitmaps. Keep each
+// bitmap's live sprites together so a mode switch can redraw it immediately.
+enum { SinkingSprites=22, SinkingOcean=23, MaxAirBubbles=10 };
+typedef struct { int x,y,w,h; } SeaSprite;
+typedef struct {
+    int ship; // 1..7, zero outside the cutscene
+    SeaSprite hull;
+    int podX,podY;
+    int bubbleCount;
+    SeaSprite bubbles[MaxAirBubbles];
+} SinkingFrame;
 typedef struct {
     uint32_t plane;
+    SinkingFrame sinking;
     Cell cells[PixelCount];
 } Canvas;
 typedef struct {int x,y,number;} Harbour;

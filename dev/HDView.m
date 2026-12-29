@@ -1000,34 +1000,86 @@ static void loadDocks(Machine *m,NSString *folder,CGColorSpaceRef space,Piece *p
     for(int i=0;i<PropCount;i++)if(images[i])CGImageRelease(images[i]);
 }
 
-// The normal and listing views share a ship design but are independent
-// draws. No ship shares an image file with a second hull or another pose.
-static void loadSea(Machine *m,NSString *folder,CGColorSpaceRef space,Piece *pieces,uint8_t *lookup){
-    for(int ship=0;ship<7;ship++){
-        NSString *file=[NSString stringWithFormat:@"ships/%d.png",26+ship];
-        CGImageRef img=tightImage(imageFile(folder,file));
-        if(!img)continue;
-        for(int pose=0;pose<2;pose++){
-            int index=ship+7*pose;
-            uint32_t entry=A4+0x24c0+16*index;
-            int x=L(entry),y=L(entry+4),w=L(entry+8),h=L(entry+12);
-            if(x<0||y<0||w<1||h<1||w>WIDTH-x||h>HEIGHT-y)continue;
-            Artwork item=renderImage(img,w,h,space,pose?-0.067:0);
-            registerPiece(pieces,lookup,index,item,x,y);
-        }
-        CGImageRelease(img);
+// The waterline stays in screen space while the hull pitches. Only the
+// submerged part loses red light and takes on the colour of the water.
+static void submergeHull(CGContextRef ctx,CGImageRef hull,SeaSprite box,unsigned tick){
+    // The keel starts three game pixels below the surface. Both poses
+    // use the same pivot as the vessel settles onto the seabed.
+    const CGFloat waterline=74,keel=waterline+3,bottom=181;
+    CGFloat depth=box.y+box.h-keel,clearance=bottom-box.y-box.h;
+    CGFloat turn=MAX(0,MIN(1,MIN(depth/10,clearance/12)));
+    CGFloat pitch=0.078*turn*turn*(3-2*turn);
+    CGRect rect=CGRectMake(-box.w*0.5,-box.h*0.5,box.w,box.h);
+    CGAffineTransform pose=CGAffineTransformMakeTranslation(box.x+box.w*0.5,box.y+box.h*0.5);
+    pose=CGAffineTransformScale(CGAffineTransformRotate(pose,pitch),1,-1);
+    CGContextSaveGState(ctx);
+    if(clearance<10){
+        CGContextSetRGBFillColor(ctx,0,0.02,0.05,0.45*(10-clearance)/10);
+        CGContextFillEllipseInRect(ctx,CGRectMake(box.x+1,bottom-2,box.w-2,3.8));
     }
-    CGImageRef fish=tightImage(imageFile(folder,@"events/dolphin.png"));
-    if(fish){
-        for(int i=0;i<3;i++){
-            int row=49+i*25;
-            for(int j=0;j<4;j++){
-                int x=216+(int[]){2,35,48,70}[j],y=row+(int[]){3,7,15,12}[j];
-                Artwork item=renderImage(fish,31,9,space,(float[]){0.025,0.11,0,-0.09}[j]);
-                registerPiece(pieces,lookup,14+i*4+j,item,x,y);
-            }
+    CGContextConcatCTM(ctx,pose);
+    CGContextDrawImage(ctx,rect,hull);
+    CGContextClipToMask(ctx,rect,hull);
+    CGContextConcatCTM(ctx,CGAffineTransformInvert(pose));
+
+    // Keep a small moving crest at the intersection with the surface.
+    if(box.y<waterline+6){
+        CGMutablePathRef wave=CGPathCreateMutable();
+        CGFloat phase=tick*0.095;
+        CGPathMoveToPoint(wave,NULL,box.x-3,waterline);
+        for(int x=box.x-2;x<=box.x+box.w+3;x++){
+            CGFloat y=waterline+0.38*sin(x*0.36+phase)+0.16*sin(x*1.1-phase);
+            CGPathAddLineToPoint(wave,NULL,x,y);
         }
-        CGImageRelease(fish);
+        CGContextAddPath(ctx,wave);
+        CGContextSetRGBStrokeColor(ctx,0.69,0.98,1,0.65);
+        CGContextSetLineWidth(ctx,0.48);
+        CGContextStrokePath(ctx);
+        CGPathAddLineToPoint(wave,NULL,box.x+box.w+3,HEIGHT);
+        CGPathAddLineToPoint(wave,NULL,box.x-3,HEIGHT);
+        CGContextAddPath(ctx,wave);
+        CGContextClip(ctx);
+        CGPathRelease(wave);
+    }
+    const CGFloat stops[]={0,0.03,0.38,1};
+    const CGFloat absorption[]={
+        0.81,0.98,1,1,   0.48,0.88,0.96,1,
+        0.27,0.73,0.91,1, 0.15,0.51,0.72,1
+    };
+    CGGradientRef tint=CGGradientCreateWithColorComponents(CGBitmapContextGetColorSpace(ctx),absorption,stops,4);
+    CGContextSetBlendMode(ctx,kCGBlendModeMultiply);
+    CGContextDrawLinearGradient(ctx,tint,CGPointMake(0,waterline),CGPointMake(0,bottom),
+                                kCGGradientDrawsBeforeStartLocation|kCGGradientDrawsAfterEndLocation);
+    CGGradientRelease(tint);
+    CGContextSetBlendMode(ctx,kCGBlendModeNormal);
+    CGContextSetRGBFillColor(ctx,0.015,0.39,0.54,0.22);
+    CGContextFillRect(ctx,CGRectMake(0,0,WIDTH,HEIGHT));
+    CGContextRestoreGState(ctx);
+}
+
+static void airBubble(CGContextRef ctx,SeaSprite b){
+    CGFloat x=b.x+b.w*0.5,y=b.y+b.h*0.5,r=0.25*b.h+0.12;
+    CGRect rim=CGRectMake(x-r,y-r,2*r,2*r);
+    CGContextSetRGBFillColor(ctx,0.12,0.65,0.92,0.18);
+    CGContextSetRGBStrokeColor(ctx,0.70,0.97,1,0.79);
+    CGContextSetLineWidth(ctx,0.22);
+    CGContextFillEllipseInRect(ctx,rim);
+    CGContextStrokeEllipseInRect(ctx,rim);
+    CGContextSetRGBFillColor(ctx,0.93,1,1,0.96);
+    CGContextFillEllipseInRect(ctx,CGRectMake(x-r*0.68,y-r*0.76,r*0.75,r*0.63));
+}
+
+static void dolphinPod(CGContextRef ctx,CGImageRef dolphin,int x,int y){
+    const CGPoint offsets[]={{2,3},{35,7},{48,15},{70,12}};
+    for(int i=0;i<4;i++){
+        CGFloat phase=x*0.087+i*2.1;
+        CGContextSaveGState(ctx);
+        CGContextTranslateCTM(ctx,x+offsets[i].x+15.5,y+offsets[i].y+4.5+0.8*sin(phase));
+        CGContextRotateCTM(ctx,0.09*cos(phase));
+        CGContextScaleCTM(ctx,1,-1);
+        CGContextSetAlpha(ctx,0.82);
+        CGContextDrawImage(ctx,CGRectMake(-15.5,-4.5,31,9),dolphin);
+        CGContextRestoreGState(ctx);
     }
 }
 
@@ -2453,8 +2505,10 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     int consoleState,hoveredPort;
     Artwork art[PictureCount],globeAtlas,water,quay;
     Artwork rescues[5],cabin;
-    Piece docks[DockCount],atSea[26];
-    uint8_t dockIndex[PixelCount],seaIndex[PixelCount];
+    Piece docks[DockCount];
+    uint8_t dockIndex[PixelCount];
+    CGImageRef sinkingHull,dolphin;
+    int sinkingShip;
     uint32_t *underlay[PixelCount];
     int underStride[PixelCount];
     NSUInteger revision;
@@ -2511,14 +2565,13 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         if(p>0&&p<=PictureCount)needed[p-1]=YES;
     }
     if(needed[11])needed[10]=YES;
-    if(needed[22])needed[23]=YES;
     if(signVisible)needed[9]=needed[34]=YES;
     if(needed[9]&&!signVisible)needed[8]=YES;
     CGColorSpaceRef space=CGBitmapContextGetColorSpace(ctx);
     const int widths[]={236,195,166,197,165,191,162};
     const int heights[]={53,37,37,36,36,33,33};
     for(int id=1;id<35;id++){
-        if((id>=11&&id<=15)||id==19||id==22)continue;
+        if((id>=11&&id<=15)||id==19||id==SinkingSprites)continue;
         if(!needed[id]){
             free(art[id].data);
             art[id]=(Artwork){0};
@@ -2553,7 +2606,6 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
             if(figure)CGImageRelease(figure);
         }
     }
-    if(needed[22]&&!atSea[0].image.data)loadSea(&g->cpu,folder,space,atSea,seaIndex);
     if(!needed[12]&&harbourBase){
         free(harbourBase);harbourBase=NULL;
         memset(cachedTile,0,sizeof(cachedTile));
@@ -2575,7 +2627,8 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     free(globeAtlas.data);
     free(water.data);free(quay.data);free(cabin.data);
     for(int i=0;i<5;i++)free(rescues[i].data);
-    for(int i=0;i<26;i++)free(atSea[i].image.data);
+    if(sinkingHull)CGImageRelease(sinkingHull);
+    if(dolphin)CGImageRelease(dolphin);
     for(int i=0;i<DockCount;i++)free(docks[i].image.data);
     if(harbourShip)CGImageRelease(harbourShip);
     if(helmFrame)CGImageRelease(helmFrame);
@@ -2657,6 +2710,24 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         });
     }
     return YES;
+}
+
+// Compose only the sprites in this frame over a clean ocean.
+- (void)drawSinking:(const SinkingFrame *)frame tick:(unsigned)tick {
+    if(sinkingShip!=frame->ship){
+        if(sinkingHull)CGImageRelease(sinkingHull);
+        NSString *file=[NSString stringWithFormat:@"ships/%d.png",25+frame->ship];
+        sinkingHull=tightImage(imageFile(folder,file));
+        sinkingShip=frame->ship;
+    }
+    if(!dolphin)dolphin=tightImage(imageFile(folder,@"events/dolphin.png"));
+    memcpy(surface,art[SinkingOcean].data,HDWidth*HDHeight*sizeof(*surface));
+    CGContextSaveGState(ctx);
+    if(sinkingHull)submergeHull(ctx,sinkingHull,frame->hull,tick);
+    if(dolphin&&frame->podX<WIDTH)dolphinPod(ctx,dolphin,frame->podX,frame->podY);
+    for(int i=0;i<frame->bubbleCount;i++)airBubble(ctx,frame->bubbles[i]);
+    CGContextRestoreGState(ctx);
+    CGContextFlush(ctx);
 }
 
 // The original bitmap contains opaque rectangles under the HD controls.
@@ -2795,18 +2866,14 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         // The game paints the ground, berth marker and ship over the sea
         // tile. Only the water and the moving hull need the water texture.
         BOOL sea=(ink>=8&&ink<=15)||ink==2||ink==21||ink==1||ink==7;
-        if((id==11||id==22)){
-            Artwork landscape=art[id==11?10:23];
+        if(id==11){
+            Artwork landscape=art[10];
             Artwork piece={0};
             int u=cell.uv%WIDTH,t=cell.uv/WIDTH;
-            if(id==11&&t>=16&&t<113){
+            if(t>=16&&t<113){
                 int pose=(t-16)/20;
                 piece=rescues[pose];
                 u-=6;t-=16+pose*20;
-            }else if(id==22&&seaIndex[cell.uv]){
-                Piece part=atSea[seaIndex[cell.uv]-1];
-                piece=part.image;
-                u-=part.x;t-=part.y;
             }
             source[i]=artPixel(piece,u,t);
             stride[i]=piece.width*HDScale;
@@ -2855,7 +2922,7 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
             if(id==1||id==7)value=shade(value,3);
             // Retain original chart colours, including the live history trace.
             if(office!=OfficeNone&&(id==-1||id==7))value=color(paletteRGB(v));
-            if(id==12||id==22||id==11)value=shade(background[i],-6);
+            if(id==12||id==11)value=shade(background[i],-6);
             if(waterTile&&(ink==30||ink==31))value=color(0x443d35);
             if(id==12&&v==0x0df)value=color(0x40f3ef);
             if(id==0&&x>5&&x<248&&y>16&&y<146)value=background[i];
@@ -3469,6 +3536,10 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     valid=YES;
     revision++;
     [self prepareArt:layer game:g];
+    if(layer->cells[0].picture==SinkingOcean+1 && layer->sinking.ship && art[SinkingOcean].data){
+        [self drawSinking:&layer->sinking tick:g->frame];
+        return;
+    }
     BOOL intro=[self drawIntro:g canvas:layer];
     BOOL captain=layer->cells[110*WIDTH+140].picture==36;
     if(captain||broker==BrokerFloors)[self prepareOverlays:g canvas:layer];

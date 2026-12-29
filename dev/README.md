@@ -18,14 +18,14 @@ The supported `PortsOfCall` executable is 177,784 bytes with SHA-256 `8ad78c1fa4
 
 ## Release wrapper
 
-The release build embeds the native disk importer, the artwork, music and guide. It reads a local ADF during compilation to produce the native executable. At first launch the user supplies an ADF, a ZIP containing the ADF or the extracted folder. The wrapper validates each file, relocates the program locally and stores the game data outside the signed bundle. It supports stored and deflated entries in ordinary ZIP archives.
+The release build embeds the native disk importer, the artwork, music and guide. It reads a local ADF during compilation to produce the native executable. At first launch the user supplies an ADF, a ZIP containing the ADF or the extracted folder. The wrapper validates each file, relocates the program locally and stores the game data directly in `~/Library/Application Support/Ports of Call/`. When upgrading, it validates and copies the files from the previous `Amiga-1.1/` subfolder. It only replaces individual game files, preserving `Games/` and other content. It supports stored and deflated entries in ordinary ZIP archives.
 
 ```sh
 .venv/bin/python dev/build.py "$HOME/Downloads/PortsOfCall.adf" --wrapper
 MTL_HUD_ENABLED=1 .venv/bin/python dev/smoke.py --wrapper "$HOME/Downloads/PortsOfCall.adf"
 ```
 
-Package only `dev/build/wrapper/Ports of Call.app` for distribution. The full local build and generated game files are private. The wrapper test runs a fresh ZIP import with multiple ADFs, an offline restart and a fresh ADF import using separate temporary game data directories.
+Package only `dev/build/wrapper/Ports of Call.app` for distribution. The full local build and generated game files are private. The wrapper test runs a fresh ZIP import with multiple ADFs, an offline restart and a fresh ADF import using separate temporary game data directories. It also checks migration from the old layout and preservation of an existing save.
 
 ## Optional local resources
 
@@ -60,4 +60,4 @@ Run the tests from a graphical session with a Metal device.
 MTL_HUD_ENABLED=1 .venv/bin/python dev/smoke.py
 ```
 
-The test checks the signature and both CPU slices, then runs the native slice for 610 frames in each of three configurations. It covers the default renderer, the compatibility renderer and English Classic mode. Smoke runs use a temporary save directory.
+The test checks the signature and both CPU slices, then runs the native slice for 610 frames per run. It covers the default renderer, the compatibility renderer and English Classic mode. Smoke runs use a temporary save directory.

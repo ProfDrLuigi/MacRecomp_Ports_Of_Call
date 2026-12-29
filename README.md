@@ -1,10 +1,10 @@
 # Ports of Call for macOS
 
-**Amiga 1.1 · Mac app 1.0.0 (build 2) · Apple silicon and Intel · macOS 11 or later**
+**Amiga 1.1 · Mac app 1.0.0 (build 3) · Apple silicon and Intel · macOS 11 or later**
 
 Run a shipping company from your first freighter to a worldwide fleet. Negotiate freight contracts, plan fuel stops and repairs, then take the helm to guide your ship into port. Switch between the original 320 × 200 view and a detailed HD bridge during the same voyage.
 
-**[Download the macOS Universal app](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.2/Ports-of-Call-macOS-universal-1.0.0-build-2.zip)** · [SHA-256](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.2/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
+**[Download the macOS Universal app](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.3/Ports-of-Call-macOS-universal-1.0.0-build-3.zip)** · [SHA-256](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.3/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
 
 [![HD bridge with a freighter crossing the world map, a dotted sea route and the simulation clock](screenshots/world-map.jpg)](screenshots/world-map.jpg)
 
@@ -16,7 +16,7 @@ Run a shipping company from your first freighter to a worldwide fleet. Negotiate
 2. Choose **HD** or **Classic**, select a language and click **Play**.
 3. Select an 880 KiB Amiga OFS **ADF**, a **ZIP** containing an ADF, or the extracted game folder. The launcher looks inside subfolders and checks each candidate against the supported disk files.
 
-The app includes the importer, graphics, soundtrack and guide. It works offline and needs no Xcode, Python or external emulator. The first import stores the required game data in `~/Library/Application Support/Ports of Call/Amiga-1.1/`. The launcher reuses it on subsequent starts.
+The app includes the importer, graphics, soundtrack and guide. It works offline and needs no Xcode, Python or external emulator. The first import stores the verified game files directly in `~/Library/Application Support/Ports of Call/`. You can start the game again without the ZIP or ADF. Build 3 automatically copies a valid earlier import from the `Amiga-1.1` subfolder and keeps your saves in `Games/`.
 
 <img src="screenshots/launcher.png" alt="Ports of Call launcher with language, sound, full screen and graphics controls" width="594">
 

@@ -47,6 +47,7 @@ typedef struct Scene {
     GlobeMarker globeMarker;
     int liftFloor,liftOpening;
     int rudder,throttle,speed;
+    int radarDX,radarDY;
     Panel panels[MaxPanels];
     int panelCount;
     Canvas layers[10];

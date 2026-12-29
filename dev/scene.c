@@ -37,6 +37,7 @@ void pictureLoaded(Game *g,uint32_t bm,int id){
     memset(c->cells,0,sizeof(c->cells));
     if(id==0)g->scene->vesselCount=g->scene->harbourCount=0;
     if(id==12)g->scene->manoeuvre=(Manoeuvre){0};
+    if(id==21)g->scene->radarDX=g->scene->radarDY=0;
     if(id==6){g->scene->liftFloor=0;g->scene->liftOpening=0;}
     int w=MIN(W(bm)*8,WIDTH),h=MIN(W(bm+2),HEIGHT);
     for(int y=0;y<h;y++)for(int x=0;x<w;x++){

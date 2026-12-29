@@ -178,6 +178,12 @@ void graphics(Game *g,unsigned fn) {
             captureGlobeMarker(g,sx(rp+36),sx(rp+38),x,y,true);
         else if(caller==0x13a58)
             captureGlobeMarker(g,x,y,sx(rp+36),sx(rp+38),false);
+        // Only the visible sweep uses pen 8 on the screen. The same
+        // routine clears old rays and updates an offscreen contact mask.
+        if(g->scene&&caller==0x20b3c&&rp==L(A4+0x43e2)&&B(rp+25)==8){
+            g->scene->radarDX=x-sx(rp+36);
+            g->scene->radarDY=y-sx(rp+38);
+        }
         if(g->scene&&caller==0x2a770)g->scene->rudder=x;
         if(g->scene&&caller==0x2a818)g->scene->throttle=y;
         if(g->scene&&caller==0x2a88c)g->scene->speed=y;

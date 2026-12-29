@@ -396,12 +396,260 @@ static void fuelGlass(CGContextRef ctx,const uint8_t *indices){
     CGContextRestoreGState(ctx);
 }
 
-// The original plot spans 141 by 124 game units. Keep the centre and
-// vertical scale, and project the live returns into a round HD scope.
-static const CGRect radarPlot = {{17,50},{141,124}};
-static const CGRect radarScope = {{25.5,50},{124,124}};
+// The case is static. The moving marks use the same coordinates as the
+// game's hit areas. The actual sweep is circular, even on the wider CRT art.
+static const CGRect radarScope = {{25.5,50.5},{124,124}};
+static const CGRect radarPower = {{203,59},{20,60}};
+static const CGRect radarSpeed = {{242,59},{13,60}};
+static const CGRect radarCourse = {{185,130},{80,12}};
+static const CGRect radarHelm = {{185,155},{80,10}};
+
+static void radarScrew(CGContextRef ctx,CGFloat x,CGFloat y,CGFloat angle){
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx,x,y);
+    fill(ctx,0x151719);CGContextFillEllipseInRect(ctx,CGRectMake(-2.28,-2.1,4.7,4.7));
+    CGContextAddEllipseInRect(ctx,CGRectMake(-2.05,-2.05,4.1,4.1));CGContextClip(ctx);
+    sheen(ctx,CGRectMake(-2.1,-2.1,4.2,4.2),NO,(unsigned[]){0x989992,0xffffff,0x898d8b,0x454947,0xbfc4c1},5);
+    CGContextRotateCTM(ctx,angle);
+    stroke(ctx,0xe8e8dc,0.68);lineSegment(ctx,-1.85,0.22,1.85,0.22);
+    stroke(ctx,0x272925,0.63);lineSegment(ctx,-1.85,-0.05,1.85,-0.05);
+    CGContextRestoreGState(ctx);
+}
+
+static void radarPlate(CGContextRef ctx,CGRect box){
+    CGContextSaveGState(ctx);
+    castShadow(ctx,1.6,2.1,1.6,0.78);
+    rounded(ctx,box,1.85,0x272928,0x383937);
+    CGContextRestoreGState(ctx);
+    enamel(ctx,box,1.8,0xebebe6,0x282a2c);
+    enamel(ctx,CGRectInset(box,0.95,1.05),1.2,0x818280,0x626461);
+    for(int i=0;i<4;i++){
+        radarScrew(ctx,(i&1)?CGRectGetMaxX(box)-5:box.origin.x+5,
+                       (i&2)?CGRectGetMaxY(box)-5:box.origin.y+5,(i&1)?-0.8:0.97);
+    }
+}
+
+static void radarWindow(CGContextRef ctx,CGRect slot,unsigned top,unsigned bottom){
+    enamel(ctx,CGRectInset(slot,-1.5,-1.5),0.9,0x141616,0xd7d8d1);
+    rounded(ctx,CGRectInset(slot,-0.48,-0.48),0.48,0x141617,0x353639);
+    enamel(ctx,slot,0.25,top,bottom);
+    CGContextSetRGBFillColor(ctx,0,0,0,0.13);
+    CGContextFillRect(ctx,CGRectMake(slot.origin.x,slot.origin.y,slot.size.width,0.65));
+}
+
+static void radarLamp(CGContextRef ctx,CGRect box,BOOL green,BOOL lit){
+    CGContextSaveGState(ctx);
+    castShadow(ctx,0.95,1.15,0.85,0.85);
+    rounded(ctx,box,0.94,0x252928,0x3e4140);
+    CGContextRestoreGState(ctx);
+    enamel(ctx,box,0.88,0xffffff,0x414442);
+    CGRect lens=CGRectInset(box,1.32,1.32);
+    rounded(ctx,CGRectInset(lens,-0.55,-0.55),0.68,0x171b18,0x1d201d);
+    CGContextSaveGState(ctx);
+    if(lit){
+        CGColorRef glow=CGColorCreateGenericRGB(green?0.1:1,green?1:0.16,0,0.78);
+        CGContextSetShadowWithColor(ctx,CGSizeZero,1.5*HDScale,glow);
+        CGColorRelease(glow);
+        fill(ctx,green?0x00fa12:0xff3211);CGContextFillRect(ctx,lens);
+    }
+    CGContextRestoreGState(ctx);
+    unsigned hi=green?(lit?0x62ff46:0x147023):(lit?0xff6844:0x993013);
+    unsigned lo=green?(lit?0x00d60a:0x00360c):(lit?0xe71904:0x521408);
+    enamel(ctx,lens,0.47,hi,lo);
+    CGContextSetRGBFillColor(ctx,1,1,1,lit?0.48:0.18);
+    CGContextFillRect(ctx,CGRectMake(lens.origin.x+0.34,lens.origin.y+0.34,lens.size.width-0.68,0.38));
+}
+
+static void radarKnob(CGContextRef ctx,CGFloat x,CGFloat y){
+    for(int i=-3;i<=3;i++){
+        CGFloat a=i*M_PI/6,s=sin(a),c=cos(a),len=i==0?10.3:9.55;
+        stroke(ctx,0x252625,i==0?0.86:0.61);
+        lineSegment(ctx,x+8.1*s,y-8.1*c,x+len*s,y-len*c);
+    }
+    CGRect edge=CGRectMake(x-7,y-7,14,14);
+    CGContextSaveGState(ctx);
+    castShadow(ctx,1.02,1.36,1.12,0.8);
+    fill(ctx,0x2f3030);CGContextFillEllipseInRect(ctx,edge);
+    CGContextRestoreGState(ctx);
+    CGContextSaveGState(ctx);
+    CGContextAddEllipseInRect(ctx,edge);CGContextClip(ctx);
+    sheen(ctx,edge,YES,(unsigned[]){0x60605e,0xf6f5eb,0xb8bab8,0x646565,0x27292a},5);
+    CGRect cap=CGRectOffset(CGRectInset(edge,0.78,0.8),0,-0.46);
+    CGContextAddEllipseInRect(ctx,cap);CGContextClip(ctx);
+    sheen(ctx,cap,NO,(unsigned[]){0xffffff,0xd9dad7,0xa9abab},3);
+    stroke(ctx,0x1f2222,1.04);lineSegment(ctx,x,y-6.7,x,y+0.35);
+    CGContextRestoreGState(ctx);
+}
+
+static void radarGlass(CGContextRef ctx){
+    CGFloat cx=CGRectGetMidX(radarScope),cy=CGRectGetMidY(radarScope);
+    CGRect rim=CGRectInset(radarScope,-2.4,-2.4);
+    CGContextSaveGState(ctx);
+    CGContextAddEllipseInRect(ctx,rim);CGContextClip(ctx);
+    sheen(ctx,rim,NO,(unsigned[]){0x1a1b1c,0x494a48,0xb1b1ac,0xe1e0db},4);
+    fill(ctx,0x121914);CGContextFillEllipseInRect(ctx,CGRectInset(radarScope,-1.15,-1.15));
+    CGContextAddEllipseInRect(ctx,radarScope);CGContextClip(ctx);
+    CGFloat stops[]={0.032,0.515,0.072,1, 0.008,0.414,0.047,1, 0.003,0.23,0.038,1, 0,0.1,0.018,1};
+    CGGradientRef phosphor=CGGradientCreateWithColorComponents(CGBitmapContextGetColorSpace(ctx),
+                               stops,(CGFloat[]){0,0.76,0.967,1},4);
+    CGPoint centre=CGPointMake(cx,cy);
+    CGContextDrawRadialGradient(ctx,phosphor,centre,0,centre,62,0);
+    CGGradientRelease(phosphor);
+    CGContextSetRGBStrokeColor(ctx,0.01,0.12,0.02,0.16);
+    CGContextSetLineWidth(ctx,0.15);
+    for(int i=-123;i<=123;i++){
+        CGContextMoveToPoint(ctx,cx-62,cy+i*0.5);
+        CGContextAddLineToPoint(ctx,cx+62,cy+i*0.5);
+    }
+    CGContextStrokePath(ctx);
+    stroke(ctx,0x002307,0.62);
+    for(int i=1;i<=2;i++)CGContextStrokeEllipseInRect(ctx,CGRectInset(radarScope,62-i*20,62-i*20));
+    lineSegment(ctx,cx-62,cy,cx+62,cy);
+    lineSegment(ctx,cx,cy-62,cx,cy+62);
+    // Faint reflection in the upper part of the curved tube.
+    CGContextAddEllipseInRect(ctx,CGRectMake(cx-66,cy-81,125,70));
+    CGContextClip(ctx);
+    CGContextSetAlpha(ctx,0.07);
+    enamel(ctx,CGRectMake(cx-62,cy-62,124,54),0,0xf6fff4,0x02652b);
+    CGContextRestoreGState(ctx);
+}
+
+// Cache the fine grain of the powder-coated case with the instrument.
+static void radarFinish(CGContextRef ctx){
+    uint32_t seed=17;
+    CGContextSaveGState(ctx);
+    CGContextSetLineWidth(ctx,0.27);
+    for(int i=0;i<14000;i++){
+        seed=seed*1664525u+1013904223u;
+        CGFloat x=(seed&4095)*WIDTH/4096.,y=((seed>>12)&4095)*HEIGHT/4096.;
+        CGFloat v=seed>>31;
+        CGContextSetRGBStrokeColor(ctx,v,v,v,0.038);
+        lineSegment(ctx,x,y,x+1+((seed>>24)&7),y);
+    }
+    CGContextRestoreGState(ctx);
+}
+
+static void radarPanel(CGContextRef ctx,BOOL german){
+    enamel(ctx,CGRectMake(0,0,WIDTH,HEIGHT),0,0xaaa9a6,0x929491);
+    radarPlate(ctx,CGRectMake(9,46,156,132));
+    radarPlate(ctx,CGRectMake(177,46,98,132));
+    radarFinish(ctx);
+    // Stamped ventilation slots along three sides of the housing.
+    for(int col=0;col<9;col++)for(int row=0;row<65;row++){
+        if(row>=5&&row<60&&col<7&&!(col==6&&row<13))continue;
+        CGFloat x=172+col*16.1,y=4.2+row*2.99;
+        stroke(ctx,0xe5e6e1,1.35);lineSegment(ctx,x,y+0.38,x+8.7,y+0.38);
+        stroke(ctx,0x242625,1.22);lineSegment(ctx,x,y,x+8.7,y);
+        stroke(ctx,0x080908,0.58);lineSegment(ctx,x,y-0.31,x+8.7,y-0.31);
+    }
+    CGRect plate=CGRectMake(14,1.45,148,17.4);
+    rounded(ctx,CGRectOffset(plate,0.36,0.5),0.73,0x705038,0x6a5240);
+    enamel(ctx,plate,0.74,0xfff3d9,0x996c49);
+    sheen(ctx,CGRectInset(plate,0.69,0.75),YES,(unsigned[]){0xe0bd9b,0xf7dfbf,0xe9c8a9,0xd4b191},4);
+    radarScrew(ctx,23,10,M_PI_2);radarScrew(ctx,153,10,M_PI_2);
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx,CGRectGetMidX(plate),0);
+    CGContextScaleCTM(ctx,1.34,1);
+    words(ctx,@"MK IX.3.2  RADAR",CGRectMake(-44,2.4,88,9.2),10.15,0x1e1a15,YES);
+    words(ctx,@"MADE IN JAPAN",CGRectMake(-44,11.9,88,5),4.6,0x271f17,YES);
+    CGContextRestoreGState(ctx);
+    for(int i=0;i<6;i++)radarLamp(ctx,CGRectMake(14+26*i,23,13,13),YES,i==0||i==4);
+    radarWindow(ctx,CGRectMake(189,23.5,66,13),0xbdbfbc,0xd6d5d0);
+
+    radarGlass(ctx);
+    radarLamp(ctx,CGRectMake(22,53,15,7),NO,NO);
+    radarLamp(ctx,CGRectMake(137,53,15,7),NO,YES);
+    for(int i=0;i<3;i++)radarKnob(ctx,27+i*36,191);
+    for(int i=0;i<2;i++)radarLamp(ctx,CGRectMake(125+24*i,184.5,13,13),NO,i==0);
+
+    radarWindow(ctx,radarPower,0xdcdedc,0xf7f7f3);
+    radarWindow(ctx,radarSpeed,0x242727,0x373a38);
+    radarWindow(ctx,radarCourse,0x1c1e1f,0x343737);
+    radarWindow(ctx,radarHelm,0xdcdedc,0xf7f7f3);
+    for(int i=0;i<4;i++){
+        CGFloat x=(CGFloat[]){195,223,235,255}[i];
+        enamel(ctx,CGRectMake(x,89.35,6.8,2.2),0.18,0x71240f,0xed5123);
+    }
+    for(int i=0;i<2;i++)sheen(ctx,CGRectMake(224.5,i?166.4:148,2,5.6),YES,(unsigned[]){0x761b0b,0xf36b32,0x90270b},3);
+    for(int i=0;i<2;i++){
+        NSString *direction=i?(german?@"ZUR.":@"REV"):(german?@"VOR":@"FWD");
+        NSString *side=i?(german?@"STEUERBORD":@"STBD"):(german?@"BACKBORD":@"PORT");
+        words(ctx,direction,CGRectMake(179.5,70+i*29,20.5,11),8.65,0x101212,YES);
+        words(ctx,side,CGRectMake(186+i*42,167.2,36.5,9),german?6.55:8.25,0x101212,YES);
+    }
+}
+
+// Extract the three indicator lines from the live instrument bitplanes.
+// The mouse, keyboard and simulation therefore all move the same marks.
+static void radarMark(CGContextRef ctx,CGRect slot,const uint8_t *indices,int pen,BOOL horizontal){
+    for(int k=0;k<(horizontal?slot.size.width:slot.size.height);k++){
+        int x=horizontal?slot.origin.x+k:CGRectGetMidX(slot);
+        int y=horizontal?CGRectGetMidY(slot):slot.origin.y+k;
+        if(indices[y*WIDTH+x]!=pen)continue;
+        CGRect bar=slot;
+        if(horizontal){bar.origin.x=x;bar.size.width=1;}
+        else{bar.origin.y=y;bar.size.height=1;}
+        fill(ctx,pen==3?0xf9faf2:0xb76a34);
+        CGContextFillRect(ctx,bar);
+        break;
+    }
+}
+
+static void radarSignals(CGContextRef ctx,const Scene *scene,const Canvas *layer,const uint8_t *indices){
+    radarMark(ctx,radarPower,indices,1,NO);
+    radarMark(ctx,radarSpeed,indices,3,NO);
+    radarMark(ctx,radarHelm,indices,1,YES);
+    CGContextSaveGState(ctx);
+    CGContextAddEllipseInRect(ctx,radarScope);CGContextClip(ctx);
+    const CGFloat cx=CGRectGetMidX(radarScope),cy=CGRectGetMidY(radarScope);
+    CGContextTranslateCTM(ctx,cx,cy);
+    CGFloat dx=scene->radarDX,dy=scene->radarDY,length=hypot(dx,dy);
+    if(length>0){
+        dx/=length;dy/=length;
+        CGContextSaveGState(ctx);
+        CGContextRotateCTM(ctx,atan2(dy,dx));
+        // A short phosphor afterglow follows the live sweep.
+        for(int i=0;i<16;i++){
+            CGContextSetRGBFillColor(ctx,0.3,1,0.18,0.23*(1-i/16.));
+            CGContextMoveToPoint(ctx,0,0);
+            CGContextAddArc(ctx,0,0,62,-0.009*(i+1),-0.009*i,0);
+            CGContextFillPath(ctx);
+        }
+        stroke(ctx,0x52ff41,0.63);lineSegment(ctx,0,0,62,0);
+        CGContextRestoreGState(ctx);
+    }
+    // The radar writes just bit 3. Ignore erased pixels in the old bezel
+    // and the beam itself. Preserve the actual extent of the contact.
+    CGContextSaveGState(ctx);
+    fill(ctx,0x80ff64);
+    for(int y=CGRectGetMinY(radarScope);y<CGRectGetMaxY(radarScope);y++)
+    for(int x=CGRectGetMinX(radarScope);x<CGRectGetMaxX(radarScope);x++){
+        int i=y*WIDTH+x;
+        Cell cell=layer->cells[i];
+        if(cell.picture!=22||cell.label||!(indices[i]&8)||(cell.original&8))continue;
+        CGFloat u=x+0.5-cx,v=y+0.5-cy;
+        if(length>0&&u*dx+v*dy>=0&&fabs(u*dy-v*dx)<=0.55)continue;
+        CGContextAddEllipseInRect(ctx,CGRectMake(u-0.71,v-0.71,1.42,1.42));
+    }
+    if(!CGContextIsPathEmpty(ctx)){
+        CGColorRef glow=CGColorCreateGenericRGB(0.23,1,0.13,0.95);
+        CGContextSetShadowWithColor(ctx,CGSizeZero,1.5*HDScale,glow);
+        CGColorRelease(glow);
+        CGContextFillPath(ctx);
+    }
+    CGContextRestoreGState(ctx);
+    // Own ship is printed on the original instrument, not a live echo.
+    CGPoint hull[]={{0,-6.2},{2,-4.4},{2,5.25},{-2,5.25},{-2,-4.4}};
+    CGContextAddLines(ctx,hull,5);
+    CGContextClosePath(ctx);
+    CGContextSetLineJoin(ctx,kCGLineJoinRound);
+    stroke(ctx,0xfffef3,0.85);fill(ctx,0x101715);
+    CGContextDrawPath(ctx,kCGPathFillStroke);
+    CGContextRestoreGState(ctx);
+}
 
 static void instrument(CGContextRef ctx,int id,BOOL german){
+    if(id==21){radarPanel(ctx,german);return;}
     fill(ctx,id==7?0x774433:0x0c2135);
     CGContextFillRect(ctx,CGRectMake(0,0,320,200));
     if(id==1){
@@ -431,37 +679,6 @@ static void instrument(CGContextRef ctx,int id,BOOL german){
         }
         dialText(ctx,@"Max.",254,47,38,12);dialText(ctx,@"Min.",254,138,38,12);
         CGContextRestoreGState(ctx);
-    }else if(id==21){
-        rounded(ctx,CGRectMake(9,46,158,134),3,0x172b3b,0xc89754);
-        rounded(ctx,CGRectMake(177,46,98,134),3,0x142b3a,0xc89754);
-        rounded(ctx,CGRectMake(14,1,148,17),2,0x56391c,0xecbd70);
-        dialText(ctx,@"MK IX.3.2   RADAR",14,1,148,17);
-        for(int i=0;i<6;i++)button(ctx,CGRectMake(14+i*26,23,14,14),0x095b40,0xc39954);
-        rounded(ctx,CGRectMake(188,22,69,16),2,0x071a26,0xc89754);
-        CGRect circle=radarScope;
-        fill(ctx,0x042d27);CGContextFillEllipseInRect(ctx,circle);
-        stroke(ctx,0x2ba577,0.45);
-        for(int n=1;n<=3;n++){
-            float r=n/3.;
-            CGContextStrokeEllipseInRect(ctx,CGRectInset(circle,62*(1-r),62*(1-r)));
-        }
-        CGContextMoveToPoint(ctx,CGRectGetMidX(circle),CGRectGetMinY(circle));
-        CGContextAddLineToPoint(ctx,CGRectGetMidX(circle),CGRectGetMaxY(circle));
-        CGContextMoveToPoint(ctx,CGRectGetMinX(circle),CGRectGetMidY(circle));
-        CGContextAddLineToPoint(ctx,CGRectGetMaxX(circle),CGRectGetMidY(circle));
-        CGContextStrokePath(ctx);
-        for(int i=0;i<2;i++){
-            rounded(ctx,CGRectMake(i?241:201,57,i?15:24,64),1,0x030f19,0xd3984b);
-            rounded(ctx,CGRectMake(184,129+i*24,82,14),1,0x030f19,0xd3984b);
-        }
-        dialText(ctx,german?@"VOR":@"FWD",179,68,22,12);
-        dialText(ctx,german?@"ZUR.":@"REV",179,98,22,12);
-        dialText(ctx,german?@"BACKBORD     STEUERBORD":@"PORT        STBD",180,168,91,9);
-        for(int i=0;i<3;i++){
-            CGRect c=CGRectMake(19+i*36,184,15,15);
-            fill(ctx,0x122334);CGContextFillEllipseInRect(ctx,c);
-            stroke(ctx,0xf7c673,0.7);CGContextStrokeEllipseInRect(ctx,c);
-        }
     }
 }
 
@@ -2502,25 +2719,6 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     }
 }
 
-- (void)radarReturns:(Canvas *)layer {
-    CGContextSaveGState(ctx);
-    CGContextAddEllipseInRect(ctx,radarScope);
-    CGContextClip(ctx);
-    CGContextTranslateCTM(ctx,radarScope.origin.x,radarScope.origin.y);
-    CGContextScaleCTM(ctx,radarScope.size.width/radarPlot.size.width,1);
-    CGContextTranslateCTM(ctx,-radarPlot.origin.x,-radarPlot.origin.y);
-    for(int y=CGRectGetMinY(radarPlot);y<CGRectGetMaxY(radarPlot);y++){
-        for(int x=CGRectGetMinX(radarPlot);x<CGRectGetMaxX(radarPlot);x++){
-            int i=y*WIDTH+x;
-            Cell cell=layer->cells[i];
-            if(cell.picture!=22||cell.original==indices[i]||cell.label||controlArea[i])continue;
-            fill(ctx,indices[i]==0?0x59d9a1:0x24946a);
-            CGContextFillRect(ctx,CGRectMake(x,y,1,1));
-        }
-    }
-    CGContextRestoreGState(ctx);
-}
-
 - (void)paintBase:(Game *)g canvas:(Canvas *)canvas raw:(const uint32_t *)frame {
     [self prepareOverlays:g canvas:canvas];
     uint32_t palette[32];
@@ -2623,8 +2821,8 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
                     source[i]=detail;stride[i]=part.image.width*HDScale;
                 }
             }
-        }else if(id>=0&&art[id].data&&(cell.original==ink||id==1||id==8||id==34||
-                  (id==21&&CGRectContainsPoint(radarPlot,CGPointMake(x,y)))||(id==0&&y>=147))){
+        }else if(id>=0&&art[id].data&&(cell.original==ink||id==1||id==8||id==21||id==34||
+                  (id==0&&y>=147))){
             source[i]=artPixel(art[id],cell.uv%WIDTH,cell.uv/WIDTH);
             stride[i]=art[id].width*HDScale;
 
@@ -2645,7 +2843,7 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
                     stride[i]=HDWidth;
                 }
             }
-            if(id==1||id==7||id==21)value=shade(value,3);
+            if(id==1||id==7)value=shade(value,3);
             // Retain original chart colours, including the live history trace.
             if(office!=OfficeNone&&(id==-1||id==7))value=color(paletteRGB(v));
             if(id==12||id==22||id==11)value=shade(background[i],-6);
@@ -3018,6 +3216,14 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         NSString *v=[NSString stringWithCString:s->text encoding:NSISOLatin1StringEncoding];
         v=[v stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
         if(!v.length)continue;
+        if(canvas->cells[s->y*WIDTH+s->x].picture==22&&CGRectContainsPoint(radarCourse,CGPointMake(s->x,s->y))){
+            CGContextSaveGState(ctx);
+            CGContextTranslateCTM(ctx,CGRectGetMidX(radarCourse),0);
+            CGContextScaleCTM(ctx,1.32,1);
+            words(ctx,v,CGRectMake(-28,130,56,12),10.6,0xf5f7ef,YES);
+            CGContextRestoreGState(ctx);
+            continue;
+        }
         if([v isEqualToString:@"ok"])v=@"OK";
         CGRect rect=CGRectMake(s->x,s->y,MIN(WIDTH-s->x,s->w),s->h);
         BOOL center=NO;
@@ -3270,9 +3476,9 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         if(layer->cells[70*WIDTH+80].picture==7)[self lift:g];
         if(!bridge&&globeVisible&&globeReady)[self drawGlobe:g->scene];
         if(layer->cells[114*WIDTH+124].picture==2)fuelGlass(ctx,indices);
+        if(layer->cells[112*WIDTH+87].picture==22)radarSignals(ctx,g->scene,layer,indices);
         [self drawPanels:g canvas:layer];
         if(inHarbour)[self harbour:g];
-        if(layer->cells[112*WIDTH+87].picture==22)[self radarReturns:layer];
         [self controls:g captain:captain];
     }
     [self labels:g canvas:layer bridge:bridge];

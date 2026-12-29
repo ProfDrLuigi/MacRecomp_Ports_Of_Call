@@ -1,5 +1,6 @@
 """Exercise the local build or the standalone wrapper from a graphical session."""
 import argparse
+import json
 from pathlib import Path
 import os
 import subprocess
@@ -19,6 +20,22 @@ for cpu in ('arm64', 'x86_64'):
     subprocess.run(['lipo', '-verify_arch', cpu, exe], check=True)
 
 
+def check_manual():
+    # Verify the packaged reader, including the images available before disk import.
+    lines = (app / 'Contents/Resources/Manual/index.html').read_text().splitlines()
+
+    def embedded(key):
+        prefix = f'const {key}='
+        return json.loads(next(line[len(prefix):-1] for line in lines if line.startswith(prefix)))
+
+    chapters, scans, views = map(embedded, ('chapters', 'scans', 'views'))
+    assert len(chapters) == 14 and len(scans) == 10 and len(views) == 9
+    assert all(len(c['title']) == 9 and c['body'] for c in chapters)
+    assert all(len(group) == 3 for group in views)
+    assert all(src.startswith('data:image/') for src in scans + [v for group in views for v in group.values()])
+    print('Offline manual: 14 chapters, 9 languages, 27 figures and 10 original scans.', flush=True)
+
+
 def run(options, profile, source=None):
     env = dict(os.environ, MTL_HUD_ENABLED='1', POC_TEST_ROOT=str(profile), POC_TEST_INPUT=str(source or ''))
     result = subprocess.run([exe, '--smoke', *options], env=env, text=True, capture_output=True, timeout=70)
@@ -30,6 +47,7 @@ def run(options, profile, source=None):
 with tempfile.TemporaryDirectory() as tmp:
     profile = Path(tmp)
     if args.wrapper:
+        check_manual()
         archive = profile / 'test.zip'
         with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as z:
             z.writestr('other.adf', bytes(901120))

@@ -27,9 +27,15 @@ MTL_HUD_ENABLED=1 .venv/bin/python dev/smoke.py --wrapper "$HOME/Downloads/Ports
 
 Package only `dev/build/wrapper/Ports of Call.app` for distribution. The full local build and generated game files are private. The wrapper test runs a fresh ZIP import with multiple ADFs, an offline restart and a fresh ADF import using separate temporary game data directories. It also checks migration from the old layout and preservation of an existing save.
 
+## Offline manual
+
+The build combines [14 translated chapters](guide/chapters.json), [ten German scans](guide/scans/), three screenshots per language and the [reader template](guide/reader.html) into `Contents/Resources/Manual/index.html`. English figures reuse the files in [screenshots](../screenshots/). The other languages use the matching directories in `dev/guide/`. The reader uses the language order and interface strings from `Translations.inc`.
+
+The wrapper smoke test checks the packaged chapters, language count, screenshots and scans before importing a disk.
+
 ## Optional local resources
 
-The private build uses the disk's own fonts, sound effects and Classic picture set. The nine-language guide covers the first voyage and Mac controls. The build bundles the HD artwork, guide images and both soundtrack files from `dev/Music/`. Some embedded artwork in Classic retains its English labels.
+The private build uses the disk's own fonts, sound effects and Classic picture set. Both builds include the full offline manual in all nine launcher languages. The build bundles the HD artwork, guide images and both soundtrack files from `dev/Music/`. Some embedded artwork in Classic retains its English labels.
 
 If you have the full Mac edition, you can import its additional resources during the build.
 
@@ -42,7 +48,7 @@ Use a trusted local folder. The importer looks only for the following files. All
 
 - `pictures-de.dat` for the additional German Classic artwork.
 - `topaz8-header.bin`, `topaz8-locations.bin` and `topaz8-strike.bin` as a set for the system font.
-- `Manual/index.html` for the full offline reader, including the original scans if present.
+- `Manual/index.html` to override the built-in manual with a custom offline reader.
 - `Music/Global Routes.m4a` and `Music/Global Horizons.m4a` to override the built-in tracks for the map and planning screens.
 
 ## How it works

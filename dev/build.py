@@ -27,23 +27,53 @@ def run(*command):
     subprocess.run(command, cwd=ROOT, check=True)
 
 
+def inline_image(path):
+    data = path.read_bytes()
+    if data.startswith(b'\xff\xd8'):
+        fmt = 'jpeg'
+    elif data.startswith(b'\x89PNG\r\n\x1a\n'):
+        fmt = 'png'
+    else:
+        raise ValueError(f'Invalid manual image: {path}')
+    return f'data:image/{fmt};base64,' + base64.b64encode(data).decode('ascii')
+
+
 def guide(destination):
     # The reader uses the native launcher's language order and strings.
     strings = ''.join(json.loads(s) for s in (ROOT / 'Translations.inc').read_text().splitlines())
     catalog = json.loads(strings)
     guide_dir = ROOT / 'guide'
     languages = {k: catalog[k] for k in ('codes', 'names', 'ui')}
-    chapters = json.loads((guide_dir / 'mac.json').read_text())
+    chapters = json.loads((guide_dir / 'chapters.json').read_text())
+    scans = [inline_image(guide_dir / 'scans' / f'source-{i:02d}.{"jpg" if i == 1 else "png"}')
+             for i in range(1, 11)]
+    # The English figures are also used in the project README.
+    figures = {'1010': 'bridge.jpg', '2100': 'world-map.jpg', '4020': 'harbour.jpg'}
     views = []
     for code in languages['codes']:
-        image = guide_dir / (code + '.jpg')
         if code == 'en':
-            image = ROOT.parent / 'screenshots' / 'world-map.jpg'
-        views.append({'2100': 'data:image/jpeg;base64,' + base64.b64encode(image.read_bytes()).decode()})
+            views.append({key: inline_image(ROOT.parent / 'screenshots' / name)
+                          for key, name in figures.items()})
+        else:
+            views.append({key: inline_image(guide_dir / code / (key + '.jpg')) for key in figures})
+
+    if len(chapters) != 14 or len(views) != 9:
+        raise ValueError('The manual requires 14 chapters in all nine launcher languages')
+    for number, chapter in enumerate(chapters, 1):
+        texts = [chapter['title'], *(row[1:-1] for row in chapter['body'])]
+        if (not chapter['body'] or not 0 <= chapter['page'] <= len(scans) or
+                any(len(t) != len(views) or not all(t) for t in texts)):
+            raise ValueError(f'Incomplete manual chapter {number}')
+    if {r[-1] for c in chapters for r in c['body'] if r[0] == '@'} != set(figures):
+        raise ValueError('Manual illustrations do not match the chapter references')
+
     html = (guide_dir / 'reader.html').read_text()
-    for key, data in [('CHAPTERS', chapters), ('VIEWS', views), ('LANGUAGES', languages)]:
+    for key, data in [('CHAPTERS', chapters), ('SCANS', scans), ('VIEWS', views), ('LANGUAGES', languages)]:
+        marker = '__' + key + '__'
+        if html.count(marker) != 1:
+            raise ValueError(f'Missing or duplicate manual template marker: {marker}')
         value = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', r'<\/')
-        html = html.replace('__' + key + '__', value)
+        html = html.replace(marker, value)
     destination.parent.mkdir(exist_ok=True)
     destination.write_text(html)
 

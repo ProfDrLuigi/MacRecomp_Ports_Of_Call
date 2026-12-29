@@ -92,7 +92,7 @@ footer button:not(:disabled):hover{background:#e2edea}
 <script>
 'use strict';
 const chapters=__CHAPTERS__;
-const scans=[];
+const scans=__SCANS__;
 const views=__VIEWS__;
 const $=id=>document.getElementById(id);
 const {codes,names,ui}=__LANGUAGES__;
@@ -215,7 +215,7 @@ $('language').onchange=e=>{if(!locked)setLanguage(Number(e.target.value))};
 $('next').onclick=$('right').onclick=()=>move(1);$('prev').onclick=$('left').onclick=()=>move(-1);
 $('plate').onclick=()=>$('plate').classList.toggle('large');
 $('back').onclick=closeImage;
-$('original').hidden=true;
+$('original').onclick=()=>showImage(chapters[chapter].page||1);
 $('openNav').onclick=()=>$('side').classList.toggle('open');
 $('search').oninput=()=>{let found=matches();go(found.length?found[0]:chapter,true)};
 function font(delta){

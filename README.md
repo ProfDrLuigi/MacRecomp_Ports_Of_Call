@@ -1,10 +1,10 @@
 # Ports of Call for macOS
 
-**Amiga 1.1 · Mac app 1.0.0 (build 3) · Apple silicon and Intel · macOS 11 or later**
+**Amiga 1.1 · Mac app 1.0.0 (build 4) · Apple silicon and Intel · macOS 11 or later**
 
 Run a shipping company from your first freighter to a worldwide fleet. Negotiate freight contracts, plan fuel stops and repairs, then take the helm to guide your ship into port. Switch between the original 320 × 200 view and a detailed HD bridge during the same voyage.
 
-**[Download the macOS Universal app](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.3/Ports-of-Call-macOS-universal-1.0.0-build-3.zip)** · [SHA-256](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.3/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
+**[Download the macOS Universal app](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.4/Ports-of-Call-macOS-universal-1.0.0-build-4.zip)** · [SHA-256](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.4/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
 
 [![HD bridge with a freighter crossing the world map, a dotted sea route and the simulation clock](screenshots/world-map.jpg)](screenshots/world-map.jpg)
 
@@ -16,11 +16,17 @@ Run a shipping company from your first freighter to a worldwide fleet. Negotiate
 2. Choose **HD** or **Classic**, select a language and click **Play**.
 3. Select an 880 KiB Amiga OFS **ADF**, a **ZIP** containing an ADF, or the extracted game folder. The launcher looks inside subfolders and checks each candidate against the supported disk files.
 
-The app includes the importer, graphics, soundtrack and guide. It works offline and needs no Xcode, Python or external emulator. The first import stores the verified game files directly in `~/Library/Application Support/Ports of Call/`. You can start the game again without the ZIP or ADF. Build 3 automatically copies a valid earlier import from the `Amiga-1.1` subfolder and keeps your saves in `Games/`.
+The app includes the importer, graphics, soundtrack and guide. It works offline and needs no Xcode, Python or external emulator. The first import stores the verified game files directly in `~/Library/Application Support/Ports of Call/`. You can start the game again without the ZIP or ADF. The launcher automatically copies a valid earlier import from the `Amiga-1.1` subfolder and keeps your saves in `Games/`.
 
 <img src="screenshots/launcher.png" alt="Ports of Call launcher with language, sound, full screen and graphics controls" width="594">
 
-The launcher, game and built-in Mac guide support English, German, Italian, Spanish, Greek, Japanese, Simplified Chinese, Dutch and European Portuguese. The guide follows the language in the launcher, even while the guide is open. Some translations are machine-assisted. Player and ship name fields retain the original Latin-1 character set.
+The launcher, game and built-in Mac guide support English, German, Italian, Spanish, Greek, Japanese, Simplified Chinese, Dutch and European Portuguese. Some translations are machine-assisted. Player and ship name fields retain the original Latin-1 character set.
+
+## Offline manual
+
+Open **Manual** in the launcher or press **F1** in the game. All 14 chapters are available before importing your disk. The manual follows the language selected in the launcher, even while it is open.
+
+Press **⌘F** to search the chapters. Click a screenshot to enlarge it. **Original** opens the corresponding spread of the German manual, or the cover for the two Mac chapters. Use the arrow keys to browse all ten scans and **Esc** to return to the text.
 
 ## Your first voyage
 
@@ -54,6 +60,6 @@ The game keeps saves in `~/Library/Application Support/Ports of Call/Games/`. On
 
 ## About the project
 
-This independent Mac adaptation uses AppKit and Metal, with a compatibility renderer for older Macs. The [developer instructions](dev/README.md) cover building the app from source. The release includes the native frontend, HD artwork, localization, soundtrack and two illustrated Mac guide chapters. The game data comes from your own disk.
+This independent Mac adaptation uses AppKit and Metal, with a compatibility renderer for older Macs. The [developer instructions](dev/README.md) cover building the app from source. The release includes the native frontend, HD artwork, localization, soundtrack and the complete illustrated manual. The game data comes from your own disk.
 
 **Ports of Call** was created by Rolf-Dieter Klein and Martin Ulrich. All rights in the original game remain with their respective owners. Noto Sans is distributed under the [SIL Open Font License](dev/artwork/HD/Fonts/OFL.txt).

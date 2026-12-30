@@ -1,4 +1,4 @@
-# Ports of Call for macOS, Windows and Android
+# Ports of Call for macOS
 
 **Version 1.0.0 · Build 10**
 
@@ -7,10 +7,8 @@ Run a shipping company from your first freighter to a worldwide fleet. Negotiate
 | Download | Requirements | How to start |
 | --- | --- | --- |
 | [macOS Universal](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.10/Ports-of-Call-macOS-universal-1.0.0-build-10.zip) | macOS 11 or later, Apple silicon or Intel | Unzip and open **Ports of Call.app**. |
-| [Windows x64](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.10/Ports-of-Call-Windows-x64-1.0.0-build-10.zip) | 64-bit Windows with .NET Framework 4.8 | Extract the whole ZIP and start **Ports of Call.exe**. Keep the DLL and Resources folder beside it. |
-| [Android APK](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.10/Ports-of-Call-Android-1.0.0-build-10.apk) | Android 10 or later, ARM64 or x86-64 | Install the APK and open **Ports of Call**. |
 
-[SHA-256 checksums](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.10/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
+[SHA-256 checksum](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.10/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
 
 [![HD bridge with a freighter crossing the world map, a dotted sea route and the simulation clock](screenshots/world-map.jpg)](screenshots/world-map.jpg)
 
@@ -18,29 +16,17 @@ Run a shipping company from your first freighter to a worldwide fleet. Negotiate
 
 **You need your own Amiga copy of Ports of Call.** For example, search Google for **"Ports of Call" MyAbandonware**. Choose the interface language in the launcher independently of the disk language.
 
-1. Download the launcher for your system and open it. Allow the initial media download to finish.
+1. Download the Universal app, unzip it and open **Ports of Call.app**. Allow the initial media download to finish.
 2. Choose **HD** or **Classic**, select a language and click **Play**.
-3. Select an 880 KiB Amiga OFS **ADF**, a **ZIP** containing an ADF, or, on macOS, an extracted game folder. The importer checks the game files inside the disk image, so you can keep the original archive name.
+3. Select an 880 KiB Amiga OFS **ADF**, a **ZIP** containing an ADF, or an extracted game folder. The importer checks the game files inside the disk image, so you can keep the original archive name.
 
 The importer supports verified English, Spanish and German Amiga 1.0 disks and the English 1.1 edition. Build 10 adds the 1989 English 1.1 disk from The Disc Company. It recognizes `PortsOfCall`, `PoC` and `PortsOfCallG`. You only need one supported disk. If you have already imported the game, you can continue with your existing installation and saves.
 
-All three launchers include the disk importer and complete guide. On first launch they download [work.zip](work.zip) from this repository (about 98.5 MiB). Each launcher verifies the archive and each extracted file before installing the media. After setup the launcher works offline as long as those files are intact. You can put away the original ADF or ZIP once the import is complete.
+The launcher includes the disk importer and complete guide. On first launch it downloads [work.zip](work.zip) from this repository (about 98.5 MiB). The launcher verifies the archive and each extracted file before installing the media. After setup the launcher works offline as long as those files are intact. You can put away the original ADF or ZIP once the import is complete.
 
-### Platform notes
+### Installation and game data
 
-The macOS app is locally signed without Apple notarization. The Windows executables are unsigned. The Android APK is signed with the project’s release key. An Android debug build uses a different signing key and cannot be updated in place. Uninstalling clears private app data, including saves.
-
-The Windows x64 launcher uses the .NET Framework 4.8 and draws the HD scene using GDI+. Unzip the entire folder and keep the EXE, DLL and Resources folder together. Right-click for the game menu. Use Ctrl+O to load a save and F11 to toggle full screen.
-
-The Android launcher supports Android 10 and newer on ARM64 and x86-64. Select a disk or ZIP in the system file picker. The app opens in landscape and stays in landscape when you return to the launcher. Tap the side margin or use Back for the game menu. The HD renderer uses Android Canvas. Some effects and controls differ from the Mac version. All three builds share the same disk data format and allow switching to Classic.
-
-| System | Game data folder |
-| --- | --- |
-| macOS | <code>~/Library/Application Support/Ports of Call/</code> |
-| Windows | <code>%APPDATA%\Ports of Call\</code> |
-| Android | The app's private files directory |
-
-The launcher keeps saves in <code>Games/</code> and the shared graphics and music in <code>Work/</code>. Replacing the media leaves the saves intact.
+The macOS app is locally signed without Apple notarization. The launcher stores game data in `~/Library/Application Support/Ports of Call/`. It keeps saves in `Games/` and the downloaded graphics and music in `Work/`. Replacing the media leaves the saves intact.
 
 <img src="screenshots/launcher.png" alt="Ports of Call launcher with language, sound, full screen and graphics controls" width="594">
 
@@ -48,7 +34,7 @@ The launcher, game and built-in guide support English, German, Italian, Spanish,
 
 ## Offline manual
 
-Open **Manual** in the launcher or the Android game menu. On macOS and Windows, **F1** also opens it in the game. All 14 chapters are available before importing your disk. The manual follows the language selected in the launcher, even while it is open.
+Open **Manual** in the launcher or press **F1** in the game. All 14 chapters are available before importing your disk. The manual follows the language selected in the launcher, even while it is open.
 
 On macOS, press **⌘F** to search the chapters. Click a screenshot to enlarge it. **Original** opens the corresponding spread of the German manual, or the cover for the two Mac chapters. Use the arrow keys to browse all ten scans and **Esc** to return to the text.
 
@@ -84,6 +70,6 @@ On macOS the game keeps saves in `~/Library/Application Support/Ports of Call/Ga
 
 ## About the project
 
-The macOS launcher uses AppKit and Metal, with a compatibility renderer for older Macs. The [developer instructions](dev/README.md) cover all three builds. The launchers include localization and the complete illustrated manual. The game data comes from your own disk.
+The macOS launcher uses AppKit and Metal, with a compatibility renderer for older Macs. The [developer instructions](dev/README.md) explain how to build and test the Universal app. The game data comes from your own disk.
 
 **Ports of Call** was created by Rolf-Dieter Klein and Martin Ulrich. All rights in the original game remain with their respective owners. Noto Sans is distributed under the [SIL Open Font License](dev/artwork/HD/Fonts/OFL.txt).

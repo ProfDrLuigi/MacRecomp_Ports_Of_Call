@@ -32,7 +32,7 @@ The macOS app is locally signed without Apple notarization. The Windows executab
 
 The Windows x64 launcher uses the .NET Framework 4.8 and draws the HD scene using GDI+. Unzip the entire folder and keep the EXE, DLL and Resources folder together. Right-click for the game menu. Use Ctrl+O to load a save and F11 to toggle full screen.
 
-The Android launcher supports Android 12 and newer on ARM64 and x86-64. Select a disk or ZIP in the system file picker. In landscape, tap the side margin or use Back for the game menu. The HD renderer uses Android Canvas. Some effects and controls differ from the Mac version. All three builds share the same disk data format and allow switching to Classic.
+The Android launcher supports Android 12 and newer on ARM64 and x86-64. Select a disk or ZIP in the system file picker. The app opens in landscape and stays in landscape when you return to the launcher. Tap the side margin or use Back for the game menu. The HD renderer uses Android Canvas. Some effects and controls differ from the Mac version. All three builds share the same disk data format and allow switching to Classic.
 
 | System | Game data folder |
 | --- | --- |

@@ -1,7 +1,6 @@
 package de.slsoft.portsofcall;
 import android.app.*;
 import android.content.*;
-import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
@@ -91,16 +90,26 @@ public class Main extends Activity {
         LinearLayout box=column();box.setGravity(Gravity.CENTER_VERTICAL);
         boolean wide=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
         if(wide)box.setOrientation(LinearLayout.HORIZONTAL);
-        box.setPadding(dp(18),dp(16),dp(18),dp(16));scroll.addView(box);
+        int pad=dp(wide?10:16);
+        box.setPadding(dp(18),pad,dp(18),pad);scroll.addView(box);
         ImageView art=new ImageView(this);
         if(ready)art.setImageBitmap(BitmapFactory.decodeFile(new File(data.work,"Launcher.png").getPath()));
         else art.setImageResource(getApplicationInfo().icon);
         art.setAdjustViewBounds(true);
-        if(wide)box.addView(art,new LinearLayout.LayoutParams(0,-2,1.3f));else add(box,art,194);
+        String version=t("Spielversion")+" 1.1",appVersion=t("App-Version")+" 1.0.0";
+        if(wide){
+            LinearLayout preview=column();
+            box.addView(preview,new LinearLayout.LayoutParams(0,-2,1.3f));
+            art.setMaxHeight(dp(Math.max(100,getResources().getConfiguration().screenHeightDp-86)));
+            preview.addView(art,new LinearLayout.LayoutParams(-1,-2));
+            TextView versions=text(version+"   ·   "+appVersion,14,cream);
+            versions.setGravity(Gravity.CENTER);
+            preview.addView(versions,new LinearLayout.LayoutParams(-1,dp(40)));
+        }else add(box,art,194);
         LinearLayout c=column();
         if(wide){c.setPadding(dp(20),0,0,0);box.addView(c,new LinearLayout.LayoutParams(0,-2,1));}else box.addView(c);
         TextView title=text("Ports of Call",29,gold);title.setTypeface(Typeface.DEFAULT_BOLD);add(c,title,39);
-        add(c,text(t("Spielversion")+" 1.1\n"+t("App-Version")+" 1.0.0",14,cream),44);
+        if(!wide)add(c,text(version+"\n"+appVersion,14,cream),44);
         if(!ready){add(c,text(status,16,gold),38);add(c,new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal){{setIndeterminate(true);}},8);return;}
         Spinner lang=new Spinner(this);lang.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,Arrays.copyOfRange(data.names,1,data.names.length)));
         lang.setSelection(data.lang);lang.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
@@ -144,7 +153,6 @@ public class Main extends Activity {
     void play(){
         if(startCore(data.root.getPath(),data.lang)==0){warn("ADF / ZIP");return;}
         board=new Board(this);view.removeAllViews();view.addView(board);
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         board.resumePlay();
     }
     void menu(){
@@ -176,7 +184,7 @@ public class Main extends Activity {
     }
     void end(){
         if(board==null)return;
-        board.release();board=null;setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);launcher();
+        board.release();board=null;launcher();
     }
     @Override public void onBackPressed(){
         if(reader!=null){view.removeAllViews();reader.destroy();reader=null;if(board!=null){view.addView(board);board.resumePlay();}else launcher();}

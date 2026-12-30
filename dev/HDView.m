@@ -2783,6 +2783,37 @@ static CGImageRef newConsole(CGContextRef ctx,CGImageRef source,BOOL running,int
     return result;
 }
 
+// Fit the Classic chart (253..314,154..197) inside the brass bezel.
+// The game uses four 13-pixel slots: seven pixels of company colour,
+// three of grey shadow, then a gap. Preserve every row, including losses.
+static void playerBars(CGContextRef ctx,const uint8_t *indices,const uint16_t *palette){
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx,3290,131);
+    CGContextScaleCTM(ctx,824.0/62,465.0/44);
+    CGContextTranslateCTM(ctx,-253,-154);
+    CGContextSetShouldAntialias(ctx,false);
+    // When the values straddle zero, the game draws a baseline first.
+    for(int y=159;y<=194;y++){
+        if(indices[y*WIDTH+257]!=6)continue;
+        fill(ctx,paletteRGB(palette[6]));
+        CGContextFillRect(ctx,CGRectMake(257,y,56,1));
+    }
+    for(int player=0;player<4;player++){
+        int x=261+13*player,pen=20+player;
+        int y=159;
+        while(y<=194){
+            if(indices[y*WIDTH+x]!=pen){y++;continue;}
+            int top=y;
+            while(y<=194&&indices[y*WIDTH+x]==pen)y++;
+            fill(ctx,paletteRGB(palette[pen]));
+            CGContextFillRect(ctx,CGRectMake(x,top,7,y-top));
+            fill(ctx,paletteRGB(palette[13]));
+            CGContextFillRect(ctx,CGRectMake(x+7,top,3,y-top));
+        }
+    }
+    CGContextRestoreGState(ctx);
+}
+
 static void chronometer(CGContextRef ctx,unsigned step){
     CGContextSaveGState(ctx);
     CGContextTranslateCTM(ctx,dialCenter.x,dialCenter.y);
@@ -3390,17 +3421,7 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     chronometer(ctx,dayStep);
     counter(ctx,weeks,1926);
     counter(ctx,years,2716);
-    for(int k=0;k<5;k++)for(int i=0;i<9;i++){
-        uint32_t raw=frame[(161+4*i)*WIDTH+261+10*k];
-        if(!(raw&0xffffff))continue;
-        unsigned v=(raw&255)<<16|(raw&0xff00)|((raw>>16)&255);
-        CGRect bar=CGRectMake(3347+153*k,184+40.5*i,70,38);
-        castShadow(ctx,0,0,1.1,0.65);
-        fill(ctx,v);CGContextFillRect(ctx,bar);
-        CGContextSetShadowWithColor(ctx,CGSizeZero,0,NULL);
-        CGContextSetRGBFillColor(ctx,1,1,1,0.14);
-        CGContextFillRect(ctx,CGRectMake(bar.origin.x,bar.origin.y,70,2));
-    }
+    playerBars(ctx,indices,g->colors);
     CGContextRestoreGState(ctx);
     // Match the symbols to the resized map without moving the game controls.
     CGContextSaveGState(ctx);

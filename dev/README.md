@@ -29,12 +29,13 @@ Package only `dev/build/wrapper/Ports of Call.app` for distribution. The full lo
 
 ### Additional disk editions
 
-For a wrapper with the extended importer, pass local 1.0 reference disks at build time. Supply one ADF or single-disk ZIP per supported file set. The four known sets are English (`PortsOfCall`), English (`PoC`), Spanish and German (`PortsOfCallG`). The developer needs the reference files to generate the conversion tables. Each player supplies just one supported disk.
+For a wrapper with the extended importer, pass one local ADF or single-disk ZIP per additional file set. The supported 1.0 editions are English (`PortsOfCall`), English (`PoC`), Spanish and German (`PortsOfCallG`). The 1989 English 1.1 disk from The Disc Company differs from the base edition only in `filer.dat`. Pass it as an additional import source alongside the 1.0 disks. The developer needs the reference files to generate the conversion tables. Each player supplies just one supported disk.
 
 ```sh
 .venv/bin/python dev/build.py "$HOME/Downloads/PortsOfCall.adf" --wrapper \
   --import-sources "$HOME/Disks/english.zip" "$HOME/Disks/short-name.zip" \
-  "$HOME/Disks/spanish.zip" "$HOME/Disks/PORTSOFCALL.ADF"
+  "$HOME/Disks/spanish.zip" "$HOME/Disks/PORTSOFCALL.ADF" \
+  "$HOME/Disks/Ports_of_Call_v1.1_1989_Disc_Company_The.adf"
 ```
 
 [editions.py](editions.py) checks complete file sets and generates compressed differences in the ignored build directory. The wrapper checks every input digest before conversion and verifies the resulting files and relocated memory against the reference build. It never runs the disk's boot code. Without additional references, a clean build accepts only the base edition.

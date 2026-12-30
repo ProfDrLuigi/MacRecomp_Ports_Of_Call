@@ -21,15 +21,23 @@ for k,h,n,s in re.findall(r'ImportDelta (change\d+) = \{"(\w+)", (\d+), "([^"]+)
     raw = zlib.decompress(base64.b64decode(s))
     assert len(raw) == int(n)
     changes[k] = (h,raw)
-profiles = re.findall(r'^    \{(&?change[^\n}]+)\},',manifest,re.M)
-assert len(profiles)==manifest.count('// 1.0 ')
+# A variant can share the original executable and change only a data file.
+# Read every row, including those beginning with NULL, independent of the edition label.
+table = manifest.split('static const ImportDelta *const editions[][RequiredCount] = {', 1)[1]
+rows = [line.partition('//')[0].strip() for line in table.split('};', 1)[0].splitlines() if line.strip()]
+if not rows or rows[0] != '{NULL},':
+    raise ValueError('Missing base import profile')
+profiles = []
+for row in rows[1:]:
+    ids = row.removeprefix('{').removesuffix('},').split(', ')
+    if len(ids) != len(REQUIRED) or any(k != 'NULL' and not (k.startswith('&') and k[1:] in changes) for k in ids):
+        raise ValueError(f'Invalid import profile: {row}')
+    profiles.append(ids)
 with (out/'disks.bin').open('wb') as binary:
     binary.write(bytes([len(profiles)]))
-    for row in profiles:
-        ids = row.replace('&','').split(', ')
-        assert len(ids)==len(REQUIRED)
+    for ids in profiles:
         for i,k in enumerate(ids):
-            h,raw = changes.get(k,(files[i],b''))
+            h,raw = (files[i],b'') if k == 'NULL' else changes[k[1:]]
             binary.write(bytes.fromhex(h)+struct.pack('>I',len(raw))+raw)
 catalog = json.loads(''.join(json.loads(s) for s in (root/'Translations.inc').read_text().splitlines()))
 with (out/'labels.tsv').open('w',encoding='utf-8') as f:

@@ -1,16 +1,16 @@
 # Ports of Call for macOS, Windows and Android
 
-**Version 1.0.0 · Android Build 9 · macOS and Windows Build 8**
+**Version 1.0.0 · Build 10**
 
 Run a shipping company from your first freighter to a worldwide fleet. Negotiate freight contracts, plan fuel stops and repairs, then take the helm to guide your ship into port. Switch between the original 320 × 200 view and a detailed HD bridge during the same voyage.
 
 | Download | Requirements | How to start |
 | --- | --- | --- |
-| [macOS Universal](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.9/Ports-of-Call-macOS-universal-1.0.0-build-8.zip) | macOS 11 or later, Apple silicon or Intel | Unzip and open **Ports of Call.app**. |
-| [Windows x64](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.9/Ports-of-Call-Windows-x64-1.0.0-build-8.zip) | 64-bit Windows with .NET Framework 4.8 | Extract the whole ZIP and start **Ports of Call.exe**. Keep the DLL and Resources folder beside it. |
-| [Android APK](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.9/Ports-of-Call-Android-1.0.0-build-9.apk) | Android 10 or later, ARM64 or x86-64 | Install the APK and open **Ports of Call**. |
+| [macOS Universal](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.10/Ports-of-Call-macOS-universal-1.0.0-build-10.zip) | macOS 11 or later, Apple silicon or Intel | Unzip and open **Ports of Call.app**. |
+| [Windows x64](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.10/Ports-of-Call-Windows-x64-1.0.0-build-10.zip) | 64-bit Windows with .NET Framework 4.8 | Extract the whole ZIP and start **Ports of Call.exe**. Keep the DLL and Resources folder beside it. |
+| [Android APK](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.10/Ports-of-Call-Android-1.0.0-build-10.apk) | Android 10 or later, ARM64 or x86-64 | Install the APK and open **Ports of Call**. |
 
-[SHA-256 checksums](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.9/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
+[SHA-256 checksums](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.10/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
 
 [![HD bridge with a freighter crossing the world map, a dotted sea route and the simulation clock](screenshots/world-map.jpg)](screenshots/world-map.jpg)
 
@@ -22,7 +22,7 @@ Run a shipping company from your first freighter to a worldwide fleet. Negotiate
 2. Choose **HD** or **Classic**, select a language and click **Play**.
 3. Select an 880 KiB Amiga OFS **ADF**, a **ZIP** containing an ADF, or, on macOS, an extracted game folder. The importer checks the game files inside the disk image, so you can keep the original archive name.
 
-The importer supports verified English, Spanish and German Amiga 1.0 disks. It recognizes `PortsOfCall`, `PoC` and `PortsOfCallG`. You only need one supported disk. If you have already imported the game, you can continue with your existing installation and saves.
+The importer supports verified English, Spanish and German Amiga 1.0 disks and the English 1.1 edition. Build 10 adds the 1989 English 1.1 disk from The Disc Company. It recognizes `PortsOfCall`, `PoC` and `PortsOfCallG`. You only need one supported disk. If you have already imported the game, you can continue with your existing installation and saves.
 
 All three launchers include the disk importer and complete guide. On first launch they download [work.zip](work.zip) from this repository (about 98.5 MiB). Each launcher verifies the archive and each extracted file before installing the media. After setup the launcher works offline as long as those files are intact. You can put away the original ADF or ZIP once the import is complete.
 

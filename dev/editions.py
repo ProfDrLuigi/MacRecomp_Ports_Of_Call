@@ -1,4 +1,4 @@
-"""Build optional 1.0 import tables from verified local disks, never their boot code."""
+"""Build extra import tables from verified local disks, never their boot code."""
 from base64 import b64encode
 from hashlib import sha256
 from pathlib import Path
@@ -11,6 +11,8 @@ from amiga import REQUIRED, parse_adf, read_adf
 # SHA-256 of the concatenated lowercase hex digests in REQUIRED order.
 # Disk names, boot sectors and personal saves do not identify an edition.
 EDITIONS = {
+    # The Disc Company release shares the English 1.1 executable but has a different filer.dat.
+    'bcbea6f9f4e77d39c0d6878a504ab8a95be879e062de095bdeb70cd681dde4c1': '1.1 EN The Disc Company (1989)',
     '093b45bbdccba7a1e525359d3cfcf906940437a90dfa99e5a4a6332fbf245574': '1.0 EN',
     '18341fd0f122e54d7242ef655f6e8171d2200befad08b8b43f96f25acc0e576e': '1.0 EN PoC',
     'f21737fc6904d21ca568dcc2f294a65dd782baee01f87bfb11a2e7d29cc5e687': '1.0 ES',

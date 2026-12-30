@@ -158,7 +158,7 @@ if __name__ == '__main__':
     parser.add_argument('--extras', type=Path, help='Optional, trusted Mac edition Resources directory')
     parser.add_argument('--wrapper', action='store_true', help='Build the release with first-run import')
     parser.add_argument('--import-sources', nargs='+', type=Path, default=[],
-                        help='Local 1.0 ADF or ZIP references for additional wrapper imports')
+                        help='Local ADF or ZIP references for additional wrapper imports')
     args = parser.parse_args()
     if args.import_sources and not args.wrapper:
         parser.error('Use --import-sources with --wrapper')

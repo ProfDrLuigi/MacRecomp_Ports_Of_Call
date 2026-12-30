@@ -12,13 +12,13 @@ python3 -m venv .venv
 open "dev/build/Ports of Call.app"
 ```
 
-Replace the example path with your copy of the English Amiga 1.1 release. You can also pass a directory containing the extracted game with its original filenames and `fonts/rdk1/` hierarchy. For a disk image, the importer expects an uncompressed 880 KiB Amiga OFS ADF. It never mounts the disk. It checks the SHA-256 of each required file against [the supported file list](amiga.py), so differences in unused sectors or personal saves on the disk do not affect the import.
+For compilation, use the English reference disk matching the hashes below. You can also pass a directory containing the extracted game with its original filenames and `fonts/rdk1/` hierarchy. For a disk image, the importer expects an uncompressed 880 KiB Amiga OFS ADF. It never mounts the disk. It checks the SHA-256 of each required file against [the supported file list](amiga.py), so differences in unused sectors or personal saves on the disk do not affect the import.
 
 The supported `PortsOfCall` executable is 177,784 bytes with SHA-256 `8ad78c1fa495bcb35f70d322eccaf59163e0294a885f32ecabb4b1238622f4f3`. If you see a mismatch, check the edition, language and disk format. Builds use the original addressing layout of this specific executable.
 
 ## Release wrapper
 
-The release build embeds the native disk importer, the artwork, music and guide. It reads a local ADF during compilation to produce the native executable. At first launch the user supplies an ADF, a ZIP containing the ADF or the extracted folder. The wrapper validates each file, relocates the program locally and stores the game data directly in `~/Library/Application Support/Ports of Call/`. When upgrading, it validates and copies the files from the previous `Amiga-1.1/` subfolder. It only replaces individual game files, preserving `Games/` and other content. It supports stored and deflated entries in ordinary ZIP archives.
+The release build embeds the native disk importer, the artwork, music and guide. It reads a local ADF during compilation to produce the native executable. At first launch the user supplies an ADF, a ZIP containing the ADF or the extracted folder. The wrapper validates each file, relocates the program locally and stores the game data directly in `~/Library/Application Support/Ports of Call/`. When upgrading, it validates and copies the files from the previous version-specific subfolder. It only replaces individual game files, preserving `Games/` and other content. It supports stored and deflated entries in ordinary ZIP archives.
 
 ```sh
 .venv/bin/python dev/build.py "$HOME/Downloads/PortsOfCall.adf" --wrapper
@@ -26,6 +26,20 @@ MTL_HUD_ENABLED=1 .venv/bin/python dev/smoke.py --wrapper "$HOME/Downloads/Ports
 ```
 
 Package only `dev/build/wrapper/Ports of Call.app` for distribution. The full local build and generated game files are private. The wrapper test runs a fresh ZIP import with multiple ADFs, an offline restart and a fresh ADF import using separate temporary game data directories. It also checks migration from the old layout and preservation of an existing save.
+
+### Additional disk editions
+
+For a wrapper with the extended importer, pass local 1.0 reference disks at build time. Supply one ADF or single-disk ZIP per supported file set. The four known sets are English (`PortsOfCall`), English (`PoC`), Spanish and German (`PortsOfCallG`). The developer needs the reference files to generate the conversion tables. Each player supplies just one supported disk.
+
+```sh
+.venv/bin/python dev/build.py "$HOME/Downloads/PortsOfCall.adf" --wrapper \
+  --import-sources "$HOME/Disks/english.zip" "$HOME/Disks/short-name.zip" \
+  "$HOME/Disks/spanish.zip" "$HOME/Disks/PORTSOFCALL.ADF"
+```
+
+[editions.py](editions.py) checks complete file sets and generates compressed differences in the ignored build directory. The wrapper checks every input digest before conversion and verifies the resulting files and relocated memory against the reference build. It never runs the disk's boot code. Without additional references, a clean build accepts only the base edition.
+
+Pass the same `--import-sources` arguments to `dev/smoke.py --wrapper "$HOME/Downloads/PortsOfCall.adf"` to test each disk in a fresh profile. Add `--app "/path/to/Ports of Call.app"` to test an unpacked distribution copy. The test compares all nine installed files with the reference and checks that an existing save survives each import.
 
 ## Offline manual
 

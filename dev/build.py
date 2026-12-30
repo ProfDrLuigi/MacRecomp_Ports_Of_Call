@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 from amiga import REQUIRED, read_game
+from editions import import_tables
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / 'build'
@@ -97,24 +98,27 @@ def add_optional(directory, dest):
             shutil.copyfile(directory / key, dest / key)
 
 
-def game_manifest():
+def game_manifest(sources, files):
     rows = ['static const RequiredFile required[] = {']
     for path, digest in REQUIRED.items():
         rows.append(f'    {{"{path}", "{digest}"}},')
     rows.extend(['};', f'static NSString *const memoryDigest = @"{MEMORY}";'])
+    rows.append('enum { RequiredCount = sizeof(required) / sizeof(*required) };')
+    rows.extend(import_tables(sources, files))
     (BUILD / 'gamefiles.inc').write_text('\n'.join(rows) + '\n')
 
 
-def build(source, extras, wrapper):
+def build(source, extras, wrapper, import_sources):
     files = read_game(source)
     program = BUILD / 'PoC' / 'PortsOfCall'
     program.parent.mkdir(exist_ok=True, parents=True)
-    program.write_bytes(files.pop('PortsOfCall'))
+    program.write_bytes(files['PortsOfCall'])
     run(sys.executable, '-B', 'translate.py')
     if hashlib.sha256((BUILD / 'memory.bin').read_bytes()).hexdigest() != MEMORY:
         raise ValueError('The relocated image does not match the supported game')
     if wrapper:
-        game_manifest()
+        game_manifest(import_sources, files)
+    del files["PortsOfCall"]
     run(sys.executable, '-B', 'universal.py', *(['--wrapper'] if wrapper else []))
     with tempfile.TemporaryDirectory(dir=BUILD) as temp:
         app = Path(temp) / 'Ports of Call.app'
@@ -155,12 +159,16 @@ if __name__ == '__main__':
     parser.add_argument('source', type=Path, help='English 1.1 OFS ADF or extracted disk directory')
     parser.add_argument('--extras', type=Path, help='Optional, trusted Mac edition Resources directory')
     parser.add_argument('--wrapper', action='store_true', help='Build the release with first-run import')
+    parser.add_argument('--import-sources', nargs='+', type=Path, default=[],
+                        help='Local 1.0 ADF or ZIP references for additional wrapper imports')
     args = parser.parse_args()
+    if args.import_sources and not args.wrapper:
+        parser.error('Use --import-sources with --wrapper')
     if args.wrapper and args.extras:
         parser.error('Use --extras only for a private build')
     if not __debug__:
         parser.error('Use Python without -O so the executable parser can check its input')
     try:
-        build(args.source, args.extras, args.wrapper)
+        build(args.source, args.extras, args.wrapper, args.import_sources)
     except (OSError, ValueError) as error:
         parser.error(str(error))

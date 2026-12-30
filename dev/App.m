@@ -498,7 +498,7 @@ static NSMenuItem *item(NSMenu *menu,NSString *name,SEL action,NSString *key,id 
     if (!smoking) {
         NSOpenPanel *panel = [NSOpenPanel openPanel];
         panel.title = appText(@"Amiga-Diskette auswählen");
-        panel.message = appText(@"Wähle die englische Amiga-Version 1.1 als ADF, ZIP mit ADF oder entpackten Spielordner.");
+        panel.message = appText(@"Wähle deine Amiga-Diskette als ADF, als ZIP mit ADF oder als entpackten Spielordner.");
         panel.prompt = appText(@"Importieren");
         panel.canChooseDirectories = YES;
         panel.canChooseFiles = YES;
@@ -507,7 +507,7 @@ static NSMenuItem *item(NSMenu *menu,NSString *name,SEL action,NSString *key,id 
         source = panel.URL;
     }
     if (source && POCImportGame(source, directory, &error)) return directory;
-    [self error:error.localizedDescription ?: appText(@"Keine passende Diskette gefunden. Bitte die englische Amiga-Version 1.1 wählen.")];
+    [self error:error.localizedDescription ?: appText(@"Keine passende Amiga-Diskette gefunden. Prüfe die Spielversion und ob alle Dateien vollständig sind.")];
     return nil;
 }
 #endif

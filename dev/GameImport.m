@@ -9,6 +9,11 @@
 typedef struct {
     const char *path, *digest;
 } RequiredFile;
+typedef struct {
+    const char *digest;
+    unsigned size;
+    const char *encoded;
+} ImportDelta;
 #include "build/gamefiles.inc"
 
 static NSString *digest(NSData *data) {
@@ -50,6 +55,14 @@ static NSData *fileContents(Disk *disk, uint32_t index, const uint8_t *header) {
     return file.length == wordAt(header, 81) ? file : nil;
 }
 
+static NSString *canonicalKey(NSString *name) {
+    for (NSString *alias in programAliases()) {
+        if ([name isEqual:alias.lowercaseString]) return @"portsofcall";
+        if ([name isEqual:[alias.lowercaseString stringByAppendingString:@".info"]]) return @"portsofcall.info";
+    }
+    return name;
+}
+
 static BOOL readDirectory(Disk *disk, const uint8_t *dir, NSString *prefix,
                           NSMutableDictionary<NSString *, NSData *> *files) {
     for (unsigned bucket = 6; bucket < 78; bucket++) {
@@ -63,7 +76,8 @@ static BOOL readDirectory(Disk *disk, const uint8_t *dir, NSString *prefix,
             if (wordAt(p, 127) == 2 && ([key isEqual:@"fonts"] || [key isEqual:@"fonts/rdk1"])) {
                 if (!readDirectory(disk, p, [key stringByAppendingString:@"/"], files)) return NO;
             } else if (wordAt(p, 127) == UINT32_MAX - 2) {
-                for (unsigned i = 0; i < sizeof(required) / sizeof(*required); i++) {
+                if (!prefix.length) key = canonicalKey(key);
+                for (unsigned i = 0; i < RequiredCount; i++) {
                     if (![key isEqual:[NSString stringWithUTF8String:required[i].path].lowercaseString]) continue;
                     if (files[key]) return NO;
                     files[key] = fileContents(disk, n, p);
@@ -138,12 +152,83 @@ static BOOL matches(NSData *data, const char *hash) {
     return [digest(data) isEqual:[NSString stringWithUTF8String:hash]];
 }
 
-static BOOL validFiles(NSDictionary *files) {
-    for (unsigned i = 0; i < sizeof(required) / sizeof(*required); i++) {
-        NSString *name = [NSString stringWithUTF8String:required[i].path].lowercaseString;
-        if (!matches(files[name], required[i].digest)) return NO;
+// Only called for a matching, complete set of source file hashes. The table
+// comes from the signed app. No offsets or deltas are read from the archive.
+static NSData *convertFile(NSData *source, const ImportDelta *change) {
+    if (!source || source.length > Sectors * SectorSize ||
+        !change->size || change->size > 2 * Sectors * SectorSize) return nil;
+    NSString *encoded = [NSString stringWithUTF8String:change->encoded];
+    NSData *packed = [[NSData alloc] initWithBase64EncodedString:encoded options:0];
+    NSMutableData *delta = [NSMutableData dataWithLength:change->size];
+    uLongf size = change->size;
+    if (!packed || uncompress(delta.mutableBytes, &size, packed.bytes, packed.length) != Z_OK ||
+        size != change->size) return nil;
+
+    NSMutableData *result = [NSMutableData dataWithLength:source.length];
+    const uint8_t *input = source.bytes, *p = delta.bytes;
+    uint8_t *output = result.mutableBytes;
+    NSUInteger pos = 0, written = 0;
+    while (pos < size) {
+        if (size - pos < 8) return nil;
+        uint32_t at = wordAt(p + pos, 0), count = wordAt(p + pos, 1);
+        pos += 8;
+        if (!count || at > source.length || count > source.length - at ||
+            count > size - pos || count > result.length - written) return nil;
+        for (NSUInteger j = 0; j < count; j++) output[written + j] = input[at + j] + p[pos + j];
+        written += count;
+        pos += count;
     }
-    return YES;
+    result.length = written;
+    return result;
+}
+
+static NSDictionary *normalizedFiles(NSDictionary *files) {
+    if (files.count != RequiredCount) return nil;
+    NSString *names[RequiredCount], *hashes[RequiredCount];
+    for (unsigned i = 0; i < RequiredCount; i++) {
+        names[i] = [NSString stringWithUTF8String:required[i].path].lowercaseString;
+        hashes[i] = digest(files[names[i]]);
+        if (!hashes[i]) return nil;
+    }
+    for (unsigned e = 0; e < sizeof(editions) / sizeof(*editions); e++) {
+        // Reject mixed editions, even if each individual file is recognized.
+        unsigned i = 0;
+        for (; i < RequiredCount; i++) {
+            const ImportDelta *change = editions[e][i];
+            const char *expected = change ? change->digest : required[i].digest;
+            if (![hashes[i] isEqual:[NSString stringWithUTF8String:expected]]) break;
+        }
+        if (i != RequiredCount) continue;
+        if (e == 0) return files;
+        NSMutableDictionary *result = [files mutableCopy];
+        for (i = 0; i < RequiredCount; i++) {
+            const ImportDelta *change = editions[e][i];
+            if (!change) continue;
+            NSData *converted = convertFile(files[names[i]], change);
+            if (!matches(converted, required[i].digest)) return nil;
+            result[names[i]] = converted;
+        }
+        return result;
+    }
+    return nil;
+}
+
+static NSDictionary *readFolder(NSURL *source) {
+    NSMutableDictionary *files = [NSMutableDictionary dictionary];
+    for (unsigned i = 0; i < RequiredCount; i++) {
+        NSString *path = [NSString stringWithUTF8String:required[i].path];
+        NSData *bytes = [NSData dataWithContentsOfURL:[source URLByAppendingPathComponent:path]];
+        if (bytes) files[path.lowercaseString] = bytes;
+    }
+    if (files[@"portsofcall"] || files[@"portsofcall.info"]) return normalizedFiles(files);
+    for (NSString *alias in programAliases()) {
+        NSURL *program = [source URLByAppendingPathComponent:alias];
+        files[@"portsofcall"] = [NSData dataWithContentsOfURL:program];
+        files[@"portsofcall.info"] = [NSData dataWithContentsOfURL:[program URLByAppendingPathExtension:@"info"]];
+        NSDictionary *candidate = normalizedFiles(files);
+        if (candidate) return candidate;
+    }
+    return nil;
 }
 
 // Read ADF entries directly from the ZIP central directory. Entry names
@@ -213,8 +298,8 @@ static NSDictionary *readZip(NSData *zip) {
         if (nameLength < 4 || little32(entry, 24) != Sectors * SectorSize ||
             strncasecmp((const char *)entry + 46 + nameLength - 4, ".adf", 4)) continue;
         @autoreleasepool {
-            NSDictionary *candidate = readDisk(unpackEntry(bytes, start, entry));
-            if (candidate && validFiles(candidate)) return candidate;
+            NSDictionary *candidate = normalizedFiles(readDisk(unpackEntry(bytes, start, entry)));
+            if (candidate) return candidate;
         }
     }
     return nil;
@@ -223,13 +308,12 @@ static NSDictionary *readZip(NSData *zip) {
 static NSDictionary *readImage(NSURL *url) {
     NSData *data = [NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:nil];
     if (data.length >= 4 && little32(data.bytes, 0) == 0x04034b50) return readZip(data);
-    NSDictionary *disk = readDisk(data);
-    return validFiles(disk) ? disk : nil;
+    return normalizedFiles(readDisk(data));
 }
 
 static NSDictionary<NSString *, NSData *> *installedFiles(NSURL *directory) {
     NSMutableDictionary *files = [NSMutableDictionary dictionary];
-    for (unsigned i = 0; i < sizeof(required) / sizeof(*required); i++) {
+    for (unsigned i = 0; i < RequiredCount; i++) {
         NSString *name = i ? [NSString stringWithUTF8String:required[i].path].lastPathComponent : @"memory.bin";
         NSData *bytes = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:name]];
         if (i ? !matches(bytes, required[i].digest) : ![digest(bytes) isEqual:memoryDigest]) return nil;
@@ -261,14 +345,12 @@ BOOL POCPrepareGame(NSURL *directory, NSError **error) {
 BOOL POCImportGame(NSURL *source, NSURL *directory, NSError **error) {
     NSNumber *isDirectory;
     if (![source getResourceValue:&isDirectory forKey:NSURLIsDirectoryKey error:error]) return NO;
-    NSDictionary *disk = isDirectory.boolValue ? nil : readImage(source);
-    if (!isDirectory.boolValue && !disk) return NO;
+    NSDictionary *disk = isDirectory.boolValue ? readFolder(source) : readImage(source);
+    if (!disk) return NO;
     NSMutableDictionary<NSString *, NSData *> *files = [NSMutableDictionary dictionary];
-    for (unsigned i = 0; i < sizeof(required) / sizeof(*required); i++) {
+    for (unsigned i = 0; i < RequiredCount; i++) {
         NSString *path = [NSString stringWithUTF8String:required[i].path];
-        NSData *bytes = isDirectory.boolValue ? [NSData dataWithContentsOfURL:[source URLByAppendingPathComponent:path]]
-                                              : disk[path.lowercaseString];
-        if (isDirectory.boolValue && !matches(bytes, required[i].digest)) return NO;
+        NSData *bytes = disk[path.lowercaseString];
         if (i == 0) {
             files[@"memory.bin"] = relocate(bytes);
             if (!files[@"memory.bin"]) return NO;

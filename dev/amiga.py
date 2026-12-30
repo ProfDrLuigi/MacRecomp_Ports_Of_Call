@@ -18,10 +18,15 @@ REQUIRED = {
 }
 
 
-def read_adf(path):
+def read_adf(path, canonical=None):
     if path.stat().st_size != 1760 * 512:
         raise ValueError('Expected an 880 KiB Amiga ADF or an extracted directory')
-    disk = path.read_bytes()
+    return parse_adf(path.read_bytes(), canonical)
+
+
+def parse_adf(disk, canonical=None):
+    if len(disk) != 1760 * 512:
+        raise ValueError('Incorrect ADF length')
     if not disk.startswith(b'DOS\0'):
         raise ValueError('Expected an Amiga OFS disk')
     seen = set()
@@ -45,6 +50,8 @@ def read_adf(path):
                 if not name or '/' in name or name in ('.', '..'):
                     raise ValueError('Invalid OFS name')
                 key = prefix + name
+                if canonical:
+                    key = canonical(key)
                 if w[-1] == 2 and key in ('fonts', 'fonts/rdk1'):
                     directory(w, key + '/')
                 elif w[-1] == 0xfffffffd and key in wanted:

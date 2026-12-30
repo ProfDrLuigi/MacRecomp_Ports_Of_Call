@@ -11,9 +11,16 @@ from amiga import REQUIRED
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--wrapper', type=Path, help='Use this ADF to test a clean first launch')
+parser.add_argument('--import-sources', nargs='+', type=Path, default=[],
+                    help='Test each additional ADF or ZIP against the reference install')
+parser.add_argument('--app', type=Path, help='Test a packaged copy of the app')
 args = parser.parse_args()
+if args.import_sources and not args.wrapper:
+    parser.error('Use --import-sources with --wrapper')
 build = Path(__file__).resolve().parent / 'build'
 app = (build / 'wrapper' if args.wrapper else build) / 'Ports of Call.app'
+if args.app:
+    app = args.app.resolve()
 exe = app / 'Contents/MacOS/PortsOfCall'
 subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
 for cpu in ('arm64', 'x86_64'):
@@ -37,7 +44,8 @@ def check_manual():
 
 
 def run(options, profile, source=None):
-    env = dict(os.environ, MTL_HUD_ENABLED='1', POC_TEST_ROOT=str(profile), POC_TEST_INPUT=str(source or ''))
+    env = dict(os.environ, MTL_HUD_ENABLED='1', MTL_HUD_ELEMENTS='fps',
+               POC_TEST_ROOT=str(profile), POC_TEST_INPUT=str(source or ''))
     result = subprocess.run([exe, '--smoke', *options], env=env, text=True, capture_output=True, timeout=70)
     if result.returncode or 'Metal: 610 frames.' not in result.stderr:
         raise SystemExit(result.stderr[-2000:] or 'Smoke test failed')
@@ -73,7 +81,17 @@ with tempfile.TemporaryDirectory() as tmp:
         assert all((folder / name).read_bytes() == (legacy / name).read_bytes() == data
                    for name, data in imported.items())
         assert save.read_bytes() == b'keep this save'
-        print('ZIP, ADF, offline restart, migration and save preservation passed.')
+        print('ZIP, ADF, offline restart, migration and save preservation passed.', flush=True)
+        for i, source in enumerate(args.import_sources):
+            fresh = profile / f'edition-{i}'
+            saved = fresh / 'Games' / 'existing.trp'
+            saved.parent.mkdir(parents=True)
+            saved.write_bytes(b'keep this save')
+            print(f'Importing {source.name}', flush=True)
+            run([], fresh, source.resolve())
+            assert all((fresh / name).read_bytes() == data for name, data in imported.items())
+            assert saved.read_bytes() == b'keep this save'
+            print('Verified all nine game files and existing save.', flush=True)
     else:
         for options in ([], ['--compat'], ['--classic', '--en', '--compat']):
             run(options, profile)

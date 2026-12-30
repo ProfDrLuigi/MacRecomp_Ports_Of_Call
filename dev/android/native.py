@@ -1,17 +1,18 @@
 """Build the Android native libraries, including 16 KiB page support."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-import os,subprocess
+import os,subprocess,sys
+api=int(sys.argv[1])
 root=Path(__file__).resolve().parents[1]
 sdk=Path(os.environ.get("ANDROID_HOME",Path.home()/"Library/Android/sdk"))
 tools=next((sdk/'ndk/28.2.13676358/toolchains/llvm/prebuilt').glob('*/bin'))
 src=[*sorted((root/'build/gen').glob('*.c')),*[root/f'{x}.c' for x in ('bitmap','os','graphics','scene','classic','language','portable/engine','portable/disk','android/jni')]]
 for abi,triple in (('arm64-v8a','aarch64'),('x86_64','x86_64')):
-    out=root/'build/android/obj'/abi
+    out=root/'build/android/obj'/f'api{api}'/abi
     out.mkdir(exist_ok=True,parents=True)
     lib=root/'build/android/jni'/abi
     lib.mkdir(exist_ok=True,parents=True)
-    cc=tools/(triple+'-linux-android31-clang')
+    cc=tools/f'{triple}-linux-android{api}-clang'
     headers=[*root.glob('*.h'),root/'build/portable/hashes.h',root/'build/gen/pages.h']
     def build(s):
         o=out/(s.stem+'.o')

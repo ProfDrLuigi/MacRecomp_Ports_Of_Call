@@ -97,7 +97,7 @@ Install MinGW-w64 and use a CrossOver bottle named `IDE` with the .NET Framework
 
 ### Android
 
-Use Android Studio, SDK 36, NDK 28.2.13676358 and a JDK compatible with Gradle 9.4.1. Set `ANDROID_HOME` if the SDK is outside `~/Library/Android/sdk`.
+The minimum is Android 10 (API 29). Gradle passes the same minimum API to the native compiler for both ABIs. Use Android Studio, SDK 36, NDK 28.2.13676358 and a JDK compatible with Gradle 9.4.1. Set `ANDROID_HOME` if the SDK is outside `~/Library/Android/sdk`.
 
 ```sh
 python3 -B dev/portable/prepare.py

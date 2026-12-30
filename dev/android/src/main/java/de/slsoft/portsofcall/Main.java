@@ -40,10 +40,12 @@ public class Main extends Activity {
     protected void onCreate(Bundle bundle){
         super.onCreate(bundle);
         if(android.os.Build.VERSION.SDK_INT>=33)
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::onBackPressed);
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::handleBack);
         view=new FrameLayout(this);view.setBackgroundColor(navy);
         view.setOnApplyWindowInsetsListener((v,i)->{
-            Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+            Insets a=Build.VERSION.SDK_INT>=Build.VERSION_CODES.R
+                ? i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime())
+                : i.getSystemWindowInsets();
             v.setPadding(a.left,a.top,a.right,a.bottom);return i;
         });
         setContentView(view);
@@ -186,7 +188,10 @@ public class Main extends Activity {
         if(board==null)return;
         board.release();board=null;launcher();
     }
-    @Override public void onBackPressed(){
+    // Android 10–12 dispatch Back here. Android 13+ uses the callback registered in onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    @Override public void onBackPressed(){handleBack();}
+    private void handleBack(){
         if(reader!=null){view.removeAllViews();reader.destroy();reader=null;if(board!=null){view.addView(board);board.resumePlay();}else launcher();}
         else if(board!=null)menu();else finish();
     }

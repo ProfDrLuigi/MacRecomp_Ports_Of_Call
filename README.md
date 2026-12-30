@@ -1,16 +1,16 @@
 # Ports of Call for macOS, Windows and Android
 
-**Version 1.0.0 · Build 8**
+**Version 1.0.0 · Android Build 9 · macOS and Windows Build 8**
 
 Run a shipping company from your first freighter to a worldwide fleet. Negotiate freight contracts, plan fuel stops and repairs, then take the helm to guide your ship into port. Switch between the original 320 × 200 view and a detailed HD bridge during the same voyage.
 
 | Download | Requirements | How to start |
 | --- | --- | --- |
-| [macOS Universal](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.8/Ports-of-Call-macOS-universal-1.0.0-build-8.zip) | macOS 11 or later, Apple silicon or Intel | Unzip and open **Ports of Call.app**. |
-| [Windows x64](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.8/Ports-of-Call-Windows-x64-1.0.0-build-8.zip) | 64-bit Windows with .NET Framework 4.8 | Extract the whole ZIP and start **Ports of Call.exe**. Keep the DLL and Resources folder beside it. |
-| [Android APK](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.8/Ports-of-Call-Android-1.0.0-build-8.apk) | Android 12 or later, ARM64 or x86-64 | Install the APK and open **Ports of Call**. |
+| [macOS Universal](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.9/Ports-of-Call-macOS-universal-1.0.0-build-8.zip) | macOS 11 or later, Apple silicon or Intel | Unzip and open **Ports of Call.app**. |
+| [Windows x64](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.9/Ports-of-Call-Windows-x64-1.0.0-build-8.zip) | 64-bit Windows with .NET Framework 4.8 | Extract the whole ZIP and start **Ports of Call.exe**. Keep the DLL and Resources folder beside it. |
+| [Android APK](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.9/Ports-of-Call-Android-1.0.0-build-9.apk) | Android 10 or later, ARM64 or x86-64 | Install the APK and open **Ports of Call**. |
 
-[SHA-256 checksums](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.8/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
+[SHA-256 checksums](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.9/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
 
 [![HD bridge with a freighter crossing the world map, a dotted sea route and the simulation clock](screenshots/world-map.jpg)](screenshots/world-map.jpg)
 
@@ -32,7 +32,7 @@ The macOS app is locally signed without Apple notarization. The Windows executab
 
 The Windows x64 launcher uses the .NET Framework 4.8 and draws the HD scene using GDI+. Unzip the entire folder and keep the EXE, DLL and Resources folder together. Right-click for the game menu. Use Ctrl+O to load a save and F11 to toggle full screen.
 
-The Android launcher supports Android 12 and newer on ARM64 and x86-64. Select a disk or ZIP in the system file picker. The app opens in landscape and stays in landscape when you return to the launcher. Tap the side margin or use Back for the game menu. The HD renderer uses Android Canvas. Some effects and controls differ from the Mac version. All three builds share the same disk data format and allow switching to Classic.
+The Android launcher supports Android 10 and newer on ARM64 and x86-64. Select a disk or ZIP in the system file picker. The app opens in landscape and stays in landscape when you return to the launcher. Tap the side margin or use Back for the game menu. The HD renderer uses Android Canvas. Some effects and controls differ from the Mac version. All three builds share the same disk data format and allow switching to Classic.
 
 | System | Game data folder |
 | --- | --- |

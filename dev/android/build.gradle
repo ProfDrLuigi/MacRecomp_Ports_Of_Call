@@ -4,9 +4,9 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId 'de.slsoft.portsofcall'
-        minSdk 31
+        minSdk 29
         targetSdk 36
-        versionCode 8
+        versionCode 9
         versionName "1.0.0"
     }
     sourceSets {
@@ -18,7 +18,7 @@ android {
 }
 tasks.register('compileGame', Exec) {
     workingDir projectDir
-    commandLine 'python3', '-B', 'native.py'
+    commandLine 'python3', '-B', 'native.py', android.defaultConfig.minSdk
 }
 tasks.register('copyGameResources', Sync) {
     from('../build/portable') { include 'index.html','media.txt','labels.tsv','disks.bin' }

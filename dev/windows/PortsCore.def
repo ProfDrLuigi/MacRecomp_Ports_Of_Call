@@ -1,0 +1,13 @@
+LIBRARY PortsCore
+EXPORTS
+ installed
+ installDisk
+ openGame
+ closeGame
+ command
+ messageText
+ advanceGame
+ snapshot
+ setWorld
+ globeMap
+ reliefMap

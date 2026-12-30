@@ -347,6 +347,13 @@ void tick(Game *g){
     g->elapsed=0;
     for(int i=0;i<600000&&!g->wait&&!m->fault[0];i++){
         if(!m->pc){g->ended=true;break;}
+        // Project > Load normally returns to the old bridge without redrawing it.
+        // On success consume the menu command and re-enter the common bridge
+        // setup in this same stack frame. Leave cancel/error returns untouched.
+        if(m->pc==0x17040 && D(0)==0){
+            WL(A4-0x6f0a,0);
+            m->pc=0x16f86;
+        }
         // The globe, office and broker share the 1.1 company chooser.
         // Return the sole eligible owner's index and the normal success
         // result before any selector gadgets are created.

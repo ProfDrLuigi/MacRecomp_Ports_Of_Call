@@ -1,4 +1,4 @@
-# Building Ports of Call for macOS
+# Building Ports of Call for macOS, Windows and Android
 
 These instructions are for developers. Players can use the [ready-to-run Universal app](../README.md#getting-started). Run these commands from the repository root on a Mac. Use a recent Xcode with the macOS 26 SDK or newer, the Metal compiler, support for both arm64 and x86_64, and Python 3.10 or later. The macOS deployment target is 11.0. The game selects Metal 4 on supported systems and uses the compatibility renderer elsewhere.
 
@@ -18,7 +18,7 @@ The supported `PortsOfCall` executable is 177,784 bytes with SHA-256 `8ad78c1fa4
 
 ## Release wrapper
 
-The release build embeds the native disk importer, the artwork, music and guide. It reads a local ADF during compilation to produce the native executable. At first launch the user supplies an ADF, a ZIP containing the ADF or the extracted folder. The wrapper validates each file, relocates the program locally and stores the game data directly in `~/Library/Application Support/Ports of Call/`. When upgrading, it validates and copies the files from the previous version-specific subfolder. It only replaces individual game files, preserving `Games/` and other content. It supports stored and deflated entries in ordinary ZIP archives.
+The wrapper embeds the native disk importer, the illustrated guide and the media manifest. It reads a local ADF during compilation to produce the native executable. At first launch the user supplies an ADF, a ZIP containing the ADF or the extracted folder. The wrapper validates each file, relocates the program locally and stores the game data directly in `~/Library/Application Support/Ports of Call/`. When upgrading, it validates and copies the files from the previous version-specific subfolder. It only replaces individual game files, preserving `Games/` and other content. It supports stored and deflated entries in ordinary ZIP archives.
 
 ```sh
 .venv/bin/python dev/build.py "$HOME/Downloads/PortsOfCall.adf" --wrapper
@@ -49,7 +49,7 @@ The wrapper smoke test checks the packaged chapters, language count, screenshots
 
 ## Optional local resources
 
-The private build uses the disk's own fonts, sound effects and Classic picture set. Both builds include the full offline manual in all nine launcher languages. The build bundles the HD artwork, guide images and both soundtrack files from `dev/Music/`. Some embedded artwork in Classic retains its English labels.
+The private build uses the disk's own fonts, sound effects and Classic picture set. Both builds include the full offline manual in all nine launcher languages. The launchers fetch the shared graphics and music on first use. Some embedded artwork in Classic retains its English labels.
 
 If you have the full Mac edition, you can import its additional resources during the build.
 
@@ -63,7 +63,6 @@ Use a trusted local folder. The importer looks only for the following files. All
 - `pictures-de.dat` for the additional German Classic artwork.
 - `topaz8-header.bin`, `topaz8-locations.bin` and `topaz8-strike.bin` as a set for the system font.
 - `Manual/index.html` to override the built-in manual with a custom offline reader.
-- `Music/Global Routes.m4a` and `Music/Global Horizons.m4a` to override the built-in tracks for the map and planning screens.
 
 ## How it works
 
@@ -81,3 +80,33 @@ MTL_HUD_ENABLED=1 .venv/bin/python dev/smoke.py
 ```
 
 The test checks the signature and both CPU slices, then runs the native slice for 610 frames per run. It covers the default renderer, the compatibility renderer and English Classic mode. Smoke runs use a temporary save directory.
+
+## Shared media
+
+All three launchers use `dev/media.txt`. Its first line pins the archive URL to a Git commit. The next line contains the archive SHA-256, followed by a digest, byte count and relative path per file. The native Mac smoke test can use the local copy of `work.zip`.
+
+To change the media, run `python3 dev/pack_media.py` from the repository root with ImageMagick, jpegtran and the Xcode tools installed. Commit the new root archive first, then replace the branch name in the first manifest line with that commit ID. Verify a clean download before distributing any new app. Keep the uncompressed source artwork and tracks outside the app resources.
+
+## Building the other launchers on macOS
+
+Build the macOS wrapper first. This generates the translated pages, import tables and offline manual used by both targets. Run these commands from the repository root.
+
+### Windows x64
+
+Install MinGW-w64 and use a CrossOver bottle named `IDE` with the .NET Framework 4.8 compiler. Run `bash dev/windows/build.sh`. The distributable ZIP is `dev/build/win64/Ports-of-Call-Windows-x64.zip`. Only distribute this ZIP. The build directory may contain local test profiles.
+
+### Android
+
+Use Android Studio, SDK 36, NDK 28.2.13676358 and a JDK compatible with Gradle 9.4.1. Set `ANDROID_HOME` if the SDK is outside `~/Library/Android/sdk`.
+
+```sh
+python3 -B dev/portable/prepare.py
+cd dev/android
+./gradlew assembleDebug
+```
+
+Open `dev/android` in Android Studio after preparation. Gradle builds the ARM64 and x86-64 shared libraries and packages the four shared resource files. The test APK in `dev/android/build/outputs/apk/debug/` uses Android's local debug signing key. For distribution, run `./gradlew assembleRelease` and sign the resulting unsigned APK using the project’s release certificate. Verify it with `apksigner verify`. Keep all signing keys outside the repository.
+
+### Rendering
+
+The shared C backend in `portable/hd.h` reads the live scene and emits drawing commands in game coordinates. `windows/Hd.cs` and `android/src/main/java/de/slsoft/portsofcall/Hd.java` render at the window or device resolution. `portable/prepare.py` extracts map registrations, routes, harbour props and obstacle relief code from the Mac implementation. Regenerate after edits to `HDView.m` or `SeaHazards.h`.

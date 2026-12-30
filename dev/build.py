@@ -15,7 +15,6 @@ from editions import import_tables
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / 'build'
 MEMORY = '44ddc6bb208a9479b2d9397abc41c059d4760dcf1df34c2b673090a80ad3e618'
-MUSIC = ('Global Routes.m4a', 'Global Horizons.m4a')
 OPTIONAL = {
     'pictures-de.dat': '88920aa3f14525d338303e10a38bc7dae2e26e5f74d10829cfeef7729cb41714',
     'topaz8-header.bin': '65b0aaace450d39ed8f9e0a1c8d1ea672c7870b51a736c86eb6badc2f484e63c',
@@ -92,7 +91,7 @@ def add_optional(directory, dest):
             if hashlib.sha256(data).hexdigest() != digest:
                 raise ValueError(f'Unsupported resource: {key}')
             (dest / key).write_bytes(data)
-    for key in ('Manual/index.html', *(f'Music/{name}' for name in MUSIC)):
+    for key in ('Manual/index.html',):
         if (directory / key).is_file():
             (dest / key).parent.mkdir(exist_ok=True)
             shutil.copyfile(directory / key, dest / key)
@@ -127,15 +126,14 @@ def build(source, extras, wrapper, import_sources):
         shutil.copyfile(ROOT / 'Info.plist', out / 'Info.plist')
         shutil.copy2(BUILD / 'PortsOfCall', out / 'MacOS' / 'PortsOfCall')
         assets = out / 'Resources'
-        shutil.copytree(ROOT / 'artwork', assets, ignore=shutil.ignore_patterns('.DS_Store'))
+        assets.mkdir()
+        shutil.copyfile(ROOT / 'artwork/AppIcon.icns', assets / 'AppIcon.icns')
+        shutil.copyfile(ROOT / 'media.txt', assets / 'media.txt')
         if not wrapper:
             for name, data in files.items():
                 (assets / name).write_bytes(data)
             shutil.copyfile(BUILD / 'memory.bin', assets / 'memory.bin')
         guide(assets / 'Manual' / 'index.html')
-        (assets / 'Music').mkdir()
-        for name in MUSIC:
-            shutil.copyfile(ROOT / 'Music' / name, assets / 'Music' / name)
         if extras:
             add_optional(extras, assets)
         for name, dialect, minimum in [('display', 'metal4.0', '26.0'), ('compat', 'macos-metal2.3', '11.0')]:

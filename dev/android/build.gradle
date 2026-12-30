@@ -1,0 +1,27 @@
+plugins { id 'com.android.application' version '9.2.1' }
+android {
+    namespace 'de.slsoft.portsofcall'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'de.slsoft.portsofcall'
+        minSdk 31
+        targetSdk 36
+        versionCode 8
+        versionName "1.0.0"
+    }
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ['../build/android/jni']
+            assets.srcDirs = ['../build/android/assets']
+        }
+    }
+}
+tasks.register('compileGame', Exec) {
+    workingDir projectDir
+    commandLine 'python3', '-B', 'native.py'
+}
+tasks.register('copyGameResources', Sync) {
+    from('../build/portable') { include 'index.html','media.txt','labels.tsv','disks.bin' }
+    into('../build/android/assets')
+}
+tasks.named('preBuild').configure { dependsOn 'copyGameResources', 'compileGame' }

@@ -7,6 +7,8 @@
 #import "Localization.h"
 #import "Autosave.h"
 #import "Soundtrack.h"
+#define POC_MEDIA_INSTALLER
+#import "Media.h"
 #ifdef POC_WRAPPER
 #import "GameImport.h"
 #endif
@@ -167,6 +169,7 @@ static NSMenuItem *item(NSMenu *menu,NSString *name,SEL action,NSString *key,id 
     NSWindow *launcher,*window,*manualWindow;
     WKWebView *reader;
     NSButton *manualButton,*playButton;
+    NSImageView *cover;
     NSTextField *gameVersion,*appVersion;
     NSMapTable<NSMenuItem *,NSString *> *menuKeys;
     NSMenuItem *manualItem,*contextManual,*helpTitle,*findManual;
@@ -213,7 +216,32 @@ static NSMenuItem *item(NSMenu *menu,NSString *name,SEL action,NSString *key,id 
     else [NSApp activateIgnoringOtherApps:YES];
     [launcher makeKeyAndOrderFront:nil];
     smoking=[NSProcessInfo.processInfo.arguments containsObject:@"--smoke"];
-    if(smoking)[self performSelector:@selector(start:) withObject:nil afterDelay:0.5];
+    [self prepareMedia];
+}
+- (void)prepareMedia {
+    playButton.enabled=NO;
+    hint.stringValue=@"work.zip  ·  98.5 MiB …";
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
+        installMedia(^(NSString *failure){
+            dispatch_async(dispatch_get_main_queue(),^{
+                if(failure){
+                    if(self->smoking){NSLog(@"Media: %@",failure);exit(1);}
+                    NSAlert *alert=[NSAlert new];
+                    alert.messageText=@"HD + Music · work.zip";
+                    alert.informativeText=failure;
+                    [alert addButtonWithTitle:appText(@"Erneut versuchen")];
+                    [alert addButtonWithTitle:appText(@"Ports of Call beenden")];
+                    if([alert runModal]==NSAlertFirstButtonReturn)[self prepareMedia];
+                    else [NSApp terminate:nil];
+                    return;
+                }
+                self->cover.image=[[NSImage alloc] initWithContentsOfURL:[POCMediaRoot() URLByAppendingPathComponent:@"Launcher.png"]];
+                [self updateManualTitles];
+                self->playButton.enabled=YES;
+                if(self->smoking)[self start:nil];
+            });
+        });
+    });
 }
 - (void)addMixerToMenu:(NSMenu *)menu {
     [menu addItem:NSMenuItem.separatorItem];
@@ -297,14 +325,13 @@ static NSMenuItem *item(NSMenu *menu,NSString *name,SEL action,NSString *key,id 
     [launcher center];
     NSView *body=launcher.contentView;
     // The title frame is independent of the graphics mode used in-game.
-    NSImageView *cover=[[NSImageView alloc] initWithFrame:NSMakeRect(24,70,352,220)];
+    cover=[[NSImageView alloc] initWithFrame:NSMakeRect(24,70,352,220)];
     cover.imageScaling=NSImageScaleProportionallyUpOrDown;
     cover.imageFrameStyle=NSImageFrameNone;
     cover.wantsLayer=YES;
     cover.layer.cornerRadius=9;
     cover.layer.masksToBounds=YES;
-    NSURL *art=[NSBundle.mainBundle URLForResource:@"Launcher" withExtension:@"png"];
-    if(art)cover.image=[[NSImage alloc] initWithContentsOfURL:art];
+    cover.image=NSApp.applicationIconImage;
     [body addSubview:cover];
     [body addSubview:label(@"Ports of Call",NSMakeRect(400,260,175,30),22,NSFontWeightBold)];
     gameVersion=label(@"",NSMakeRect(401,236,175,20),14,NSFontWeightRegular);
@@ -655,7 +682,7 @@ static NSMenuItem *item(NSMenu *menu,NSString *name,SEL action,NSString *key,id 
     format=[[AVAudioFormat alloc] initStandardFormatWithSampleRate:48000 channels:1];
     [engine attachNode:speaker];
     [engine connect:speaker to:engine.mainMixerNode format:format];
-    soundtrack=[[POCSoundtrack alloc] initWithResources:NSBundle.mainBundle.resourceURL engine:engine];
+    soundtrack=[[POCSoundtrack alloc] initWithResources:POCMediaRoot() engine:engine];
     [self updateMix];
     NSError *error=nil;
     if([engine startAndReturnError:&error])[speaker play];

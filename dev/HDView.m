@@ -2788,7 +2788,7 @@ static CGImageRef newConsole(CGContextRef ctx,CGImageRef source,BOOL running,int
 // three of grey shadow, then a gap. Preserve every row, including losses.
 static void playerBars(CGContextRef ctx,const uint8_t *indices,const uint16_t *palette){
     CGContextSaveGState(ctx);
-    CGContextTranslateCTM(ctx,3290,131);
+    CGContextTranslateCTM(ctx,3265,131);
     CGContextScaleCTM(ctx,824.0/62,465.0/44);
     CGContextTranslateCTM(ctx,-253,-154);
     CGContextSetShouldAntialias(ctx,false);

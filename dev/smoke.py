@@ -46,6 +46,9 @@ def check_manual():
 def run(options, profile, source=None):
     env = dict(os.environ, MTL_HUD_ENABLED='1', MTL_HUD_ELEMENTS='fps',
                POC_TEST_ROOT=str(profile), POC_TEST_INPUT=str(source or ''))
+    local_media = Path(__file__).resolve().parents[1] / "work.zip"
+    if local_media.is_file():
+        env.setdefault("POC_TEST_MEDIA", str(local_media))
     result = subprocess.run([exe, '--smoke', *options], env=env, text=True, capture_output=True, timeout=70)
     if result.returncode or 'Metal: 610 frames.' not in result.stderr:
         raise SystemExit(result.stderr[-2000:] or 'Smoke test failed')

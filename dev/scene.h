@@ -42,10 +42,13 @@ typedef struct {
 } Vessel;
 typedef struct {
     double x,y,heading;
+    bool rescue;
+    double raftX,raftY;
     int stern,bow,timerX,timerY;
     unsigned elapsed,limit;
 } Manoeuvre;
 typedef struct Scene {
+    uint32_t company; // owner of the last company banner / captain's card
     Vessel vessels[MaxVessels];
     int vesselCount;
     Manoeuvre manoeuvre;

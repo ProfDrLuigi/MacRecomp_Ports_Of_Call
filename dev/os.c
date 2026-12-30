@@ -347,6 +347,15 @@ void tick(Game *g){
     g->elapsed=0;
     for(int i=0;i<600000&&!g->wait&&!m->fault[0];i++){
         if(!m->pc){g->ended=true;break;}
+        // The globe, office and broker share the 1.1 company chooser.
+        // Return the sole eligible owner's index and the normal success
+        // result before any selector gadgets are created.
+        if(m->pc==0x14cb6 && B(A4+0x31d7)==1 && !B(A4+0x31d8+0x2a) && !L(A4-0x77c4)){
+            WL(L(A(7)+4),0);
+            D(0)=0;
+            m->pc=pop(m);
+            continue;
+        }
         // The intro moves the sign diagonally and clips it at the top.
         // Capture the position before the game swaps the two back buffers.
         if(g->scene&&m->pc==0x16960){
@@ -367,12 +376,26 @@ void tick(Game *g){
         if(m->pc==0x27c0c)pictureLoaded(g,L(A(5)+12),L(A(5)+8));
         if(m->pc>=DATA && m->pc<DATA+0x37e && (m->pc-DATA)%6==0) {
             g->lastCall=m->pc;
+            // The 1.1 fleet report passes the 1966 subtotal to both the
+            // 1981 and 1966 rows. Use its already computed 1981 tonnage
+            // for that single formatting call, leaving ship data untouched.
+            if(m->pc==0x401a4&&L(A(7))==0x19864&&L(A(7)+8)==0x19ad5)
+                WL(A(7)+12,L(A(5)-0x1c));
+            // The Classic company banner rounds cash to tenths of a million.
+            // Retain the actual owner for HD, even if two firms have the same name.
+            if(g->scene&&m->pc==0x401a4){
+                uint32_t fmt=L(A(7)+8);
+                if(fmt==0x187d3||fmt==0x187f6||fmt==0x2502d){
+                    uint32_t owner=L(A(7)+12)-0x1c;
+                    uint32_t delta=owner-(A4+0x31d8);
+                    g->scene->company=delta%0x45e==0&&delta/0x45e<B(A4+0x31d7)?owner:0;
+                }
+            }
             // Localize format strings and labels before the game copies them.
             if(g->german&&(m->pc==0x401a4||m->pc==0x4019e)){
                 uint32_t arg=A(7)+8;
-                // Cargo is passed as a separate %s argument in both the
-                // freight list and the ship's position on the globe.
-                if(L(arg)==0x240b2 || L(arg)==0x132cb)WL(arg+4,localized(g,L(arg+4)));
+                // Cargo is a separate %s on the route, arrival and globe cards.
+                if(L(arg)==0x240b2 || L(arg)==0x25076 || L(arg)==0x132cb)WL(arg+4,localized(g,L(arg+4)));
                 WL(arg,localized(g,L(arg)));
             }
             m->pc=L(m->pc+2);

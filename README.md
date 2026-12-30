@@ -1,10 +1,10 @@
 # Ports of Call for macOS
 
-**Amiga 1.1 · Mac app 1.0.0 (build 4) · Apple silicon and Intel · macOS 11 or later**
+**Amiga 1.1 · Mac app 1.0.0 (build 5) · Apple silicon and Intel · macOS 11 or later**
 
 Run a shipping company from your first freighter to a worldwide fleet. Negotiate freight contracts, plan fuel stops and repairs, then take the helm to guide your ship into port. Switch between the original 320 × 200 view and a detailed HD bridge during the same voyage.
 
-**[Download the macOS Universal app](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.4/Ports-of-Call-macOS-universal-1.0.0-build-4.zip)** · [SHA-256](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.4/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
+**[Download the macOS Universal app](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.5/Ports-of-Call-macOS-universal-1.0.0-build-5.zip)** · [SHA-256](https://github.com/ProfDrLuigi/MacRecomp_Ports_Of_Call/releases/download/v1.0.0-build.5/SHA256SUMS) · [First voyage](#your-first-voyage) · [Controls](#controls-and-saves)
 
 [![HD bridge with a freighter crossing the world map, a dotted sea route and the simulation clock](screenshots/world-map.jpg)](screenshots/world-map.jpg)
 

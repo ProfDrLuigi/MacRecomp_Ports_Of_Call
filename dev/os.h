@@ -60,7 +60,7 @@ typedef struct {
     int readIndex,writeIndex;
     uint16_t colors[32];
     int trace;
-    bool ended,show,wait,german;
+    bool ended,show,wait,german,replaceNumber;
     uint32_t lastCall;
     uint32_t trapHistory[32];
     int trapIndex;

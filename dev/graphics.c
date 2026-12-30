@@ -255,12 +255,13 @@ static void editField(Game *g,uint32_t p) {
     uint32_t si=L(p+34),buf=L(si);
     int len=strlen(str(buf)),cursor=W(si+8);
     int fg=g->active==p?1:2;
+    int bg=g->active==p&&g->replaceNumber?25:24;
     for(int j=0;j<h;j++)for(int k=0;k<w;k++)
-        put_pixel(m,g->bitmap,x+k,y+j,(j==0||k==0)?25:(j==h-1||k==w-1)?26:24,255);
+        put_pixel(m,g->bitmap,x+k,y+j,(j==0||k==0)?25:(j==h-1||k==w-1)?26:bg,255);
     int index=0,base=x+3;
     unsigned font=FONT8;
     for(int k=0;k<=len;k++){
-        if(g->active==p&&k==cursor)
+        if(g->active==p&&!g->replaceNumber&&k==cursor)
             for(int j=2;j<h-2;j++)put_pixel(m,g->bitmap,base,y+j,1,255);
         if(k==len)break;
         index=B(buf+k)-32;
@@ -279,6 +280,19 @@ static void editField(Game *g,uint32_t p) {
     eraseLabels(g,g->bitmap,x,y,w,h);
     if(len)trackLabel(g,g->bitmap,x+3,y+2,base-x-3,8,fg,str(buf));
     WW(si+16,len);
+}
+static void focusField(Game *g,uint32_t p){
+    Machine *m=&g->cpu;
+    if(g->active&&g->active!=p){
+        uint32_t old=g->active;
+        g->active=0;
+        editField(g,old);
+    }
+    uint32_t si=L(p+34);
+    g->replaceNumber=(W(p+14)&0x800)&&B(L(si));
+    if(g->replaceNumber)WW(si+8,strlen(str(L(si))));
+    g->active=p;
+    editField(g,p);
 }
 void intuition(Game *g,unsigned fn) {
     Machine *m=&g->cpu;
@@ -330,7 +344,8 @@ void intuition(Game *g,unsigned fn) {
                 int count=fn==228?1:sign(D(0),2);
                 while(p&&count){
                     uint32_t next=L(p);WL(p,0);
-                    if(g->active==p)g->active=0;
+                    if(g->active==p){g->active=0;g->replaceNumber=false;}
+                    if(g->pressed==p)g->pressed=0;
                     p=next;count--;
                 }
                 WL(link,p);break;
@@ -367,8 +382,7 @@ void intuition(Game *g,unsigned fn) {
     case 264:g->menu=p;WL(WINDOW+28,p);D(0)=1;break;
     case 270:g->pointer=p;g->pointerHeight=D(0);g->pointerWidth=D(1);g->offsetX=sign(D(2),2);g->offsetY=sign(D(3),2);break;
     case 462:
-        if(g->active&&g->active!=a) {uint32_t old=g->active;g->active=0;editField(g,old);}
-        g->active=a;editField(g,a);D(0)=1;break;
+        focusField(g,a);D(0)=1;break;
     case 348:
         g->request=localized(g,L(p+12));
         g->requestYes=localized(g,L(A(2)+12));g->requestNo=localized(g,L(A(3)+12));
@@ -403,25 +417,39 @@ void setMouse(Game *g,int x,int y,int buttons) {
     WW(WINDOW+12,y);WW(WINDOW+14,x);WW(SCREEN+16,y);WW(SCREEN+18,x);
     if(buttons&&g->pressed&&(W(g->pressed+16)&7)==3&&g->buttons)slider(g,g->pressed,y);
     if(buttons!=g->buttons){
-        uint32_t gadget=0;
-        for(uint32_t p=L(WINDOW+62);p;p=L(p)){
+        uint32_t gadget=0,first=L(WINDOW+62);
+        // A requester may leave the form's OK/Cancel gadgets in the list.
+        bool modal=first&&W(first+38)==301;
+        for(uint32_t p=first;p;p=L(p)){
+            if(modal&&p!=first&&W(p+38)!=300)break;
             if(!(W(p+12)&0x100)&&x>=sx(p+4)&&x<sx(p+4)+W(p+8)&&y>=sx(p+6)&&y<sx(p+6)+W(p+10)){
                 gadget=p;break;
             }
         }
+        // Release belongs to the original control. A slider keeps capture
+        // outside its track, whereas leaving a button cancels that click.
+        if(!buttons){
+            uint32_t pressed=g->pressed;
+            g->pressed=0;
+            if(pressed&&(W(pressed+16)&7)==3)gadget=pressed;
+            else if(gadget!=pressed&&(gadget||pressed)){
+                g->buttons=0;
+                if(!pressed&&!modal)input(g,8,0xe8,0,0);
+                return;
+            }
+        }
         if(gadget&&(W(gadget+16)&7)==4){
             if(buttons){
-                if(g->active&&g->active!=gadget){uint32_t old=g->active;g->active=0;editField(g,old);}
-                g->active=gadget;editField(g,gadget);
+                g->pressed=gadget;
+                focusField(g,gadget);
             }
         }
         else if(gadget){
             if(buttons)g->pressed=gadget;
             if((W(gadget+16)&7)==3)slider(g,gadget,y);
             if(W(gadget+14)&(buttons?1:2))input(g,buttons?0x20:0x40,0,gadget,0);
-            if(!buttons)g->pressed=0;
         }
-        else input(g,8,0x68|(buttons?0:128),0,0);
+        else if(!modal)input(g,8,0x68|(buttons?0:128),0,0);
     }
     g->buttons=buttons;
 }
@@ -432,6 +460,16 @@ void typed(Game *g,int ch) {
     uint32_t si=L(p+34),buf=L(si);
     int len=strlen(str(buf)),pos=W(si+8);
     if(pos>len)pos=len;
+    bool numeric=(W(p+14)&0x800)!=0;
+    // Keep the suggested value until the player actually types a number.
+    // Return accepts it, arrow keys switch to ordinary insertion.
+    if(g->replaceNumber&&numeric){
+        if(ch==8||ch==127||ch=='-'||(ch>='0'&&ch<='9')){
+            len=pos=0;
+            WB(buf,0);
+        }else if(ch!=13&&ch!=9&&ch!=0x100&&ch!=0x101)return;
+        g->replaceNumber=false;
+    }
     if(ch==13||ch==9){
         if(W(p+38)==30411){g->active=0;editField(g,p);input(g,0x20,0,0x4aa74,0);return;}
         g->active=0;editField(g,p);
@@ -444,7 +482,6 @@ void typed(Game *g,int ch) {
     if(ch==0x101&&pos<len)pos++;
     // Intuition LONGINT gadgets have both a display buffer and a numeric
     // value. The game reads StringInfo.LongInt directly when OK is clicked.
-    bool numeric=(W(p+14)&0x800)!=0;
     if(ch>=32&&ch<256&&ch!=127&&len+1<W(si+10)){
         if(numeric){
             if(ch=='-'){if(pos||B(buf)=='-')return;}

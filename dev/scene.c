@@ -53,12 +53,15 @@ void captureManoeuvre(Game *g){
     Machine *m=&g->cpu;
     if(L(A(5)+4)!=0x2b7ea)return;
     uint32_t loop=L(A(5)),hull=L(A4+0x4360);
-    if(loop<0x34||loop>RAM_SIZE-32||!hull||hull>RAM_SIZE-48)return;
+    if(loop<0x50||loop>RAM_SIZE-32||!hull||hull>RAM_SIZE-48)return;
     int pivot=(int32_t)L(hull+4);
     Manoeuvre *ship=&g->scene->manoeuvre;
     *ship=(Manoeuvre){
         .x=(int32_t)L(loop-0x2c)/128.,.y=(int32_t)L(loop-0x30)/128.,
         .heading=(int32_t)L(loop-0x34)/128.,
+        // Mode 2 blits an 11 x 11 raft centred on the second moving body.
+        .rescue=L(loop+8)==2,
+        .raftX=(int32_t)L(loop-0x4c)/128.,.raftY=(int32_t)L(loop-0x50)/128.,
         .stern=(int32_t)L(hull+8)-pivot,.bow=(int32_t)L(hull+24)-pivot,
         .timerX=L(A4+0x448a),.timerY=L(A4+0x448e),
         .elapsed=L(loop-0x1c),.limit=L(loop+0x1c)

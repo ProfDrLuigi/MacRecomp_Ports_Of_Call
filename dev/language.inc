@@ -373,7 +373,7 @@
     {0x1cef6, "Maximal: $%ld000"},
     {0x1d220, "Maximal: $%ld000"},
     {0x1d5d2, "Maximal: $%ld000"},
-    {0x1d5e3, "mit %d%% Zinsen"},
+    {0x1d5e3, "%d %% vom Verm\366gen"},
     {0x1d90e, "Maximal: $%ld000"},
     {0x1d92b, "Gro\337britannien"},
     {0x1d93c, "56.518.000 Einw."},

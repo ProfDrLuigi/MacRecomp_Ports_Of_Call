@@ -1186,7 +1186,41 @@ static uint32_t recolor(uint32_t raw){
     return rgba(r*3/4+5,g*3/4+13,b*3/4+19);
 }
 
-typedef enum { PanelNone, PanelHeader, PanelStrip, PanelNotice, PanelDialog, PanelOfficeStatus } PanelStyle;
+typedef enum { PanelNone, PanelHeader, PanelStrip, PanelNotice, PanelDialog, PanelPiracy, PanelOfficeStatus, PanelEmptyFleet } PanelStyle;
+// A short native notice can use one to three complete lines. Use the
+// actual button as its lower edge, since localized requesters differ in width.
+static void noticeLines(CGContextRef ctx,Panel p,int buttonY,NSString *title,NSString *body,NSString *hint){
+    CGFloat height=buttonY-p.y;
+    CGFloat pitch=16,width=p.w-18;
+    CGFloat top=p.y+(height-pitch*(1+(body!=nil)+(hint!=nil)))*0.5;
+    CGRect r=CGRectMake(p.x+9,top,width,pitch);
+    NSString *translated=gameText(title);
+    NSDictionary *attrs=@{NSFontAttributeName:hdFont(10,YES)};
+    CGFloat length=[translated sizeWithAttributes:attrs].width;
+    if(!body&&length>width*1.12&&height>=36){
+        // Fit a single long warning in two balanced lines. The typesetter
+        // also knows the allowed line breaks in Japanese and Chinese.
+        NSAttributedString *text=[[NSAttributedString alloc] initWithString:translated attributes:attrs];
+        CTTypesetterRef ts=CTTypesetterCreateWithAttributedString((__bridge CFAttributedStringRef)text);
+        CFIndex split=CTTypesetterSuggestLineBreak(ts,0,MIN(width,length*0.59));
+        CFRelease(ts);
+        if(split>0&&split<translated.length){
+            r.origin.y-=pitch/2;
+            for(int part=0;part<2;part++){
+                NSString *line=part?[translated substringFromIndex:split]:[translated substringToIndex:split];
+                line=[line stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+                typeset(ctx,line,CGRectOffset(r,0,part*pitch),9.6,0xfff6df,NSTextAlignmentLeft,YES,-2,YES);
+            }
+            return;
+        }
+    }
+    rowText(ctx,title,r,10,0xfff6df,YES,NO);
+    if(body)rowText(ctx,body,CGRectOffset(r,0,pitch),9.2,0xfff6df,NO,NO);
+    if(hint)rowText(ctx,hint,CGRectOffset(r,0,2*pitch),9.2,0xfff6df,NO,NO);
+}
+
+static unsigned stormInk(const Game *g);
+
 // The original paragraphs are already split to fit a bitmap font. Use the
 // first message resource to identify these notices in either language.
 static int formattedNotice(CGContextRef ctx,Game *g,Canvas *layer,const PanelStyle *styles,const uint16_t *visible){
@@ -1203,6 +1237,82 @@ static int formattedNotice(CGContextRef ctx,Game *g,Canvas *layer,const PanelSty
         BOOL de=g->german;
         CGFloat x=p.x+11,y=p.y,w=p.w-22;
         unsigned gold=0xffd18a,paper=0xfff3dd;
+        NSString *title=nil,*body=nil,*hint=nil;
+        // Each message consists of a fixed set of lines with no ship or
+        // price arguments. Keep "over" (end of transmission) unambiguous.
+        BOOL outbreak=!strcmp(s->text,str(localized(g,0x1f1ba)));
+        BOOL gale=layer->cells[0].picture==21&&!strcmp(s->text,str(localized(g,0x1eaf8)));
+        if(outbreak||gale){
+            NSArray<NSString *> *lines;
+            if(outbreak){
+                lines=de?@[@"Seuche an Bord",@"Das Schiff steht unter Quarantäne.",
+                           @"Die Hygiene an Bord ist mangelhaft.",@"Der Kapitän ist erkrankt.",@"Das Trinkwasser wird knapp."]:
+                         @[@"Outbreak on board",@"The ship is under quarantine.",
+                           @"Sanitation on board is poor.",@"The captain is ill.",@"Drinking water is running low."];
+            }else{
+                lines=de?@[@"Orkanartiger Sturm",@"Windstärke 11, rechtsdrehend.",@"Fast keine Sicht.",
+                           @"Die Maschinen laufen auf voller Kraft.",@"Das Schiff kommt nicht voran."]:
+                         @[@"Violent storm",@"Force 11 winds, veering.",@"Visibility near zero.",
+                           @"The engines are at full power.",@"The ship is making no headway."];
+            }
+            CGFloat pitch=MIN(16,(sx(ok+6)-y-6)/lines.count);
+            CGFloat top=y+(sx(ok+6)-y-pitch*lines.count)/2;
+            for(NSUInteger j=0;j<lines.count;j++)
+                rowText(ctx,lines[j],CGRectMake(x,top+j*pitch,w,pitch),j?9.5:10.8,
+                        gale?stormInk(g):(j?paper:gold),j==0,NO);
+            return owner;
+        }
+        if(!strcmp(s->text,str(localized(g,0x1068a)))){
+            title=de?@"Spielstand laden?":@"Load a saved game?";
+        }else if(!strcmp(s->text,str(localized(g,0x10496)))){
+            title=de?@"Anmeldung unvollständig":@"Registration incomplete";
+            body=de?@"Bitte geben Sie Ihren Namen und die Firma an.":@"Enter your name and company.";
+        }else if(!strcmp(s->text,str(localized(g,0x178de)))){
+            title=de?@"Bitte geben Sie dem Schiff einen Namen.":@"Please name your ship.";
+        }else if(!strcmp(s->text,str(localized(g,0x17904)))){
+            title=de?@"Anzahlung zu hoch":@"Down payment too high";
+            body=de?@"Insgesamt sind höchstens 100 % möglich.":@"The total cannot exceed 100%.";
+            hint=de?@"Wählen Sie einen kleineren Prozentsatz.":@"Enter a smaller percentage.";
+        }else if(!strcmp(s->text,str(localized(g,0x1828e)))){
+            title=de?@"Für dieses Schiff ist keine Hypothek möglich.":@"This ship cannot be mortgaged.";
+        }else if(!strcmp(s->text,str(localized(g,0x182be)))){
+            title=de?@"Auf diesem Schiff liegt keine Hypothek.":@"This ship has no mortgage.";
+        }else if(!strcmp(s->text,str(localized(g,0x183e4)))){
+            title=de?@"Kredit abgelehnt":@"Loan declined";
+            body=de?@"Ihr Status ist noch zu niedrig.":@"You need a higher status.";
+        }else if(!strcmp(s->text,str(localized(g,0x18520)))){
+            title=de?@"Kreditlimit überschritten":@"Credit limit exceeded";
+            body=de?@"Bitte Betrag verringern.":@"Enter a smaller amount.";
+        }else if(!strcmp(s->text,str(localized(g,0x1854c)))){
+            title=de?@"Sie haben keinen offenen Kredit.":@"No loan to repay.";
+        }else if(!strcmp(s->text,str(localized(g,0x1e742)))){
+            title=de?@"Keine Fracht gebucht":@"No cargo booked";
+            body=de?@"Wählen Sie zuerst „Charter“.":@"Choose a charter first.";
+        }else if(!strcmp(s->text,str(localized(g,0x1e876)))){
+            title=de?@"Geben Sie einen positiven Prozentsatz ein.":@"Enter a positive percentage.";
+        }else if(!strcmp(s->text,str(localized(g,0x1e8ae)))){
+            title=de?@"Reparaturumfang zu groß":@"Repair limit exceeded";
+            body=de?@"Der Zustand kann höchstens 100 % erreichen.":@"Ship condition cannot exceed 100%.";
+            hint=de?@"Wählen Sie einen kleineren Prozentsatz.":@"Enter a smaller percentage.";
+        }else if(!strcmp(s->text,str(localized(g,0x18372)))){
+            title=de?@"Tilgungsbetrag zu hoch":@"Repayment too high";
+            body=de?@"Geben Sie einen kleineren Betrag ein.":@"Enter a smaller amount.";
+        }else if(!strcmp(s->text,str(localized(g,0x1839a)))||!strcmp(s->text,str(localized(g,0x1850e)))){
+            title=de?@"Betrag muss positiv sein.":@"Enter a positive amount.";
+        }else if(!strcmp(s->text,str(localized(g,0x1ef1a)))){
+            title=de?@"Die Schlepper streiken":@"Tug crews are on strike";
+            body=de?@"Bitte steuern Sie das Schiff selbst.":@"Please steer the ship yourself.";
+        }else if(!strcmp(s->text,str(localized(g,0x1ed3c)))){
+            title=de?@"Manöverzeit abgelaufen":@"No time left to manoeuvre";
+            body=de?@"Ein anderes Schiff kommt zu Hilfe.":@"Another ship is assisting you.";
+            hint=de?@"Kosten: 100.000 $":@"Costs: $100000";
+        }else if(!strcmp(s->text,str(localized(g,0x1f33e)))){
+            title=de?@"Möglicher Seenotfall":@"Possible distress at sea";
+        }
+        if(title){
+            noticeLines(ctx,p,sx(ok+6),title,body,hint);
+            return owner;
+        }
         if(p.pen==3&&p.h==86&&!strcmp(s->text,str(localized(g,0x17aa4)))){
             rowText(ctx,de?@"Schiff gekauft":@"Ship purchased",CGRectMake(x,y+6,w,15),10.5,0xffffff,YES,NO);
             stroke(ctx,0x93caff,0.38);
@@ -1375,6 +1485,23 @@ static CGRect brokerControl(BrokerLayout layout,CGRect box){
     return box;
 }
 
+// "round" was only five letters. Give both storm choices equal space
+// for translated labels, keeping the outside edges and hit areas aligned.
+static CGRect stormChoice(Machine *m,const Canvas *screen,uint32_t p,CGRect box){
+    if(screen&&screen->cells[0].picture==21&&W(p+38)==300){
+        uint32_t first=L(WINDOW+62);
+        if(first&&W(first+38)==301&&L(first)==p){
+            CGRect left=controlBounds(m,first);
+            CGFloat width=MIN(left.size.width,CGRectGetMaxX(box)-CGRectGetMaxX(left)-6);
+            if(width>box.size.width){
+                box.origin.x=CGRectGetMaxX(box)-width;
+                box.size.width=width;
+            }
+        }
+    }
+    return box;
+}
+
 static BOOL isFuelButton(CGRect box){
     int row=(int)box.origin.y-55;
     return box.origin.x==52&&box.size.width==28&&box.size.height==7&&row>=0&&row<=84&&row%28==0;
@@ -1397,7 +1524,17 @@ void hdMapControlPointer(Game *g,int *x,int *y){
     Machine *m=&g->cpu;
     CGPoint point=CGPointMake(*x+0.5,*y+0.5);
     Canvas *screen=canvas(g,L(SCREEN+0x244));
+    if(screen&&screen->cells[0].picture==21){
+        uint32_t first=L(WINDOW+62),right=first?L(first):0;
+        if(right){
+            CGRect raw=controlBounds(m,right);
+            if(CGRectContainsPoint(stormChoice(m,screen,right,raw),point))*x=CGRectGetMidX(raw);
+        }
+        return;
+    }
     if(screen&&screen->cells[10*WIDTH+10].picture==1){
+        // A modal dialog can cover the switch (e.g. the About dialog).
+        if(L(WINDOW+62))return;
         if(point.y>=consoleTop){
             CGPoint local=CGPointApplyAffineTransform(point,CGAffineTransformInvert(consoleTransform()));
             if(CGRectContainsPoint(CGRectMake(91,140,864,468),local)){
@@ -1427,7 +1564,9 @@ void hdMapControlPointer(Game *g,int *x,int *y){
     int count=0;
     for(uint32_t p=L(WINDOW+62);p&&count++<FloorCount;p=L(p)){
         CGRect original=controlBounds(m,p);
-        if(CGRectContainsPoint(brokerControl(BrokerFloors,original),point)){
+        CGRect key=brokerControl(BrokerFloors,original);
+        CGRect caption=CGRectMake(80,key.origin.y,196,key.size.height);
+        if(CGRectContainsPoint(key,point)||CGRectContainsPoint(caption,point)){
             *x=CGRectGetMidX(original);
             *y=CGRectGetMidY(original);
             return;
@@ -1704,6 +1843,8 @@ static void clipboard(CGContextRef ctx,Game *g){
     CGContextRestoreGState(ctx);
 }
 
+#include "SeaHazards.h"
+
 // The dock painting is 1586 x 992. Fade the waves out at the hull,
 // stone quay, bollards and chains before compositing the moving cargo.
 static float dockWaterWeight(float x,float y){
@@ -1743,8 +1884,132 @@ static inline uint32_t dockLerp(uint32_t a,uint32_t b,unsigned f){
     unsigned g=(((a&green)*(256-f)+(b&green)*f+0x8000)>>8)&green;
     return 0xff000000|r|g;
 }
-static void drawDockWater(uint32_t *target,const uint32_t *dock,unsigned age){
-    const int first=HDHeight*704/992,last=HDHeight*921/992;
+// Event pictures also cycle water colours in Classic. Mask off the raft,
+// the distant breakwater, and the foreground posts/chains in the HD views.
+// Coordinates are in the 320 x 200 game frame.
+static float eventWaterWeight(int picture,float x,float y){
+    float edge=fminf(x,WIDTH-x);
+    if(picture==10){
+        float raft=fmaxf(x-100,fmaxf(91-y,y-114));
+        edge=fminf(edge,raft);
+    }else if(picture==16){
+        if(x<138)edge=fminf(edge,y-89);
+        if(y>110){
+            float side=fminf(x,WIDTH-x);
+            float post=fminf(fabsf(side-35),fabsf(side-113));
+            edge=fminf(edge,post-10);
+            float sag=0.024f*(post-39)*(post-39);
+            edge=fminf(edge,fabsf(y-(135-sag*0.32f))-4.6f);
+        }
+    }
+    return seaRamp(edge/4);
+}
+
+static Ripple eventSwell(float u,float v,float time,int picture,float weight){
+    // Crossing swells, with shorter ripples travelling down the wind.
+    // The projected crests compress as they approach the horizon.
+    float depth=46*log1pf(v/14);
+    float a=0.117f*u+0.33f*depth-2.65f*time;
+    float b=0.164f*u-0.58f*depth+3.45f*time;
+    float c=0.46f*u+1.6f*depth-5.8f*time+0.7f*sinf(b);
+    float slope=0.54f*cosf(a)+0.29f*cosf(b)+0.17f*cosf(c);
+    float foam=fmaxf(0,(slope-0.54f)*2.1f);
+    float amp=weight*(picture==20?1.42f:0.66f);
+    float heave=amp*HDScale*(0.14f+v*0.008f);
+    return (Ripple){heave*(0.63f*sinf(b)+0.18f*sinf(c)),
+                    heave*(0.89f*sinf(a)-0.44f*sinf(b)+0.10f*sinf(c)),
+                    amp*(14*slope+43*foam*foam)};
+}
+
+// Classic cycles the storm's foreground pen together with the waves.
+// Lift its six colours into a legible range on the dark HD panel. Reading
+// the pen directly keeps the pulse in step even when frames are skipped.
+static unsigned stormInk(const Game *g){
+    unsigned pen=g->colors[1];
+    unsigned r=MIN(255,144+15*((pen>>8)&15));
+    unsigned green=MIN(255,132+13*((pen>>4)&15));
+    unsigned b=MIN(255,126+13*(pen&15));
+    return (r<<16)|(green<<8)|b;
+}
+
+static void stormRim(CGContextRef ctx,CGRect box,const Game *g){
+    CGFloat light=MIN(1,MAX(0,((int)(g->colors[1]>>8)-4)/3.0));
+    CGContextSaveGState(ctx);
+    CGContextSetAlpha(ctx,0.12+0.78*light);
+    CGPathRef path=CGPathCreateWithRoundedRect(CGRectInset(box,0.88,0.88),5,5,NULL);
+    stroke(ctx,0xffedb5,0.95);
+    CGContextAddPath(ctx,path);
+    CGContextStrokePath(ctx);
+    CGPathRelease(path);
+    CGContextRestoreGState(ctx);
+}
+
+static void stormRain(CGContextRef ctx,unsigned tick){
+    CGContextSaveGState(ctx);
+    CGContextClipToRect(ctx,CGRectMake(0,15,WIDTH,HEIGHT-15));
+    for(int layer=0;layer<2;layer++){
+        float length=layer?3.5f:1.75f;
+        CGContextSetLineWidth(ctx,layer?0.21:0.14);
+        CGContextSetRGBStrokeColor(ctx,0.82,0.92,1,layer?0.24:0.17);
+        for(int i=0;i<320;i++){
+            float drift=tick*(1.9f+0.8f*layer+0.7f*seaHash(i,6));
+            float y=fmodf(seaHash(i,layer)*204+drift,204);
+            float x=fmodf(seaHash(i,layer+7)*328+0.52f*drift,328)-4;
+            CGContextMoveToPoint(ctx,x,y);
+            CGContextAddLineToPoint(ctx,x+length*0.52f,y+length);
+        }
+        CGContextStrokePath(ctx);
+    }
+    CGContextRestoreGState(ctx);
+}
+
+static void drawCastaway(CGContextRef ctx,const Canvas *layer,CGImageRef *poses){
+    // The rescue blit at (24,84) selects one of five positions. Its
+    // source coordinates, not a second clock, drive the call for help.
+    Cell cell=layer->cells[84*WIDTH+24];
+    int row=cell.uv/WIDTH;
+    int index=(row-16)/20;
+    if(cell.picture!=12||row<16||index>=5||!poses[index]||!poses[2])return;
+
+    // Shoulder line and relative scale in the 810 x 486 source frames.
+    // The two overhead poses were drawn smaller to get the hands in frame.
+    static const struct { CGFloat x,y,scale; } shoulder[]={
+        {405,220,1},{405,220,1},{405,220,1},{404,241,1.1236},{406,231,1.032}
+    };
+    // Keep the head, neck and torso from pose 2 fixed to the raft. The
+    // cut follows the collar and shirt, leaving the raised hands free.
+    static const CGPoint body[]={
+        {405,68},{366,80},{334,116},{334,182},{354,225},{323,265},
+        {267,332},{267,486},{543,486},{543,332},{487,265},{456,225},
+        {476,182},{476,116},{444,80}
+    };
+    CGContextSaveGState(ctx);
+    CGContextClipToRect(ctx,CGRectMake(0,0,WIDTH,100.1));
+    CGContextTranslateCTM(ctx,19,70.9);
+    CGContextScaleCTM(ctx,1./15,1./15);
+    for(int part=0;part<2;part++){
+        int pose=part?index:2;
+        CGContextSaveGState(ctx);
+        // Complementary clips share the same pixel boundary at the sleeves.
+        CGContextSetShouldAntialias(ctx,false);
+        if(part)CGContextAddRect(ctx,CGRectMake(-60,-70,930,570));
+        CGContextAddLines(ctx,body,sizeof(body)/sizeof(body[0]));
+        CGContextClosePath(ctx);
+        CGContextEOClip(ctx);
+        CGContextSetShouldAntialias(ctx,true);
+        CGContextTranslateCTM(ctx,405,220);
+        CGContextScaleCTM(ctx,shoulder[pose].scale,-shoulder[pose].scale);
+        CGContextDrawImage(ctx,CGRectMake(-shoulder[pose].x,shoulder[pose].y-486,810,486),poses[pose]);
+        CGContextRestoreGState(ctx);
+    }
+    CGContextRestoreGState(ctx);
+}
+
+static void drawWater(uint32_t *target,const uint32_t *dock,unsigned age,int picture){
+    int first=HDHeight*704/992,last=HDHeight*921/992;
+    if(picture==10){first=80*HDScale;last=HDHeight;}
+    if(picture==16){first=77*HDScale;last=159*HDScale;}
+    if(picture==20){first=105*HDScale;last=HDHeight;}
     const float seconds=age*0.02f;
     // Interpolate the surface normals along each scanline. Always sample
     // the original reflection, so repeated frames never accumulate blur.
@@ -1752,12 +2017,17 @@ static void drawDockWater(uint32_t *target,const uint32_t *dock,unsigned age){
         int end=first+(last-first)*(stripe+1)/16;
         for(int y=first+(last-first)*stripe/16;y<end;y++){
             float v=(y+0.5f)*992/HDHeight;
-            float depth=210*log1pf((v-704)/172);
+            float depth=picture==9?210*log1pf((v-704)/172):0;
             float strength=0.63f+(v-704)*0.002f;
+            float offshore=(y-first)/(float)HDScale;
+            float fade=seaRamp(offshore/3)*seaRamp((last-y)/(float)(HDScale*5));
             Ripple left={0};
             for(int x=0;x<HDWidth;x+=HDScale){
                 float u=(x+HDScale)*1586.0f/HDWidth;
-                Ripple right=dockRipple(u,depth,seconds,strength*dockWaterWeight(u,v));
+                float gx=x/(float)HDScale+1,gy=y/(float)HDScale;
+                Ripple right=picture==9?dockRipple(u,depth,seconds,strength*dockWaterWeight(u,v)):
+                    eventSwell(gx,offshore,seconds,picture,fade*eventWaterWeight(picture,gx,gy));
+                if(!left.dx&&!right.dx&&!left.dy&&!right.dy){left=right;continue;}
                 for(int j=0;j<HDScale;j++){
                     if(x+j==HDWidth-1)continue;
                     float f=j/(float)HDScale;
@@ -1765,7 +2035,7 @@ static void drawDockWater(uint32_t *target,const uint32_t *dock,unsigned age){
                     float dy=left.dy+f*(right.dy-left.dy);
                     int ix=(int)floorf(dx),iy=(int)floorf(dy);
                     int sx=MIN(HDWidth-2,MAX(0,x+j+ix));
-                    const uint32_t *p=dock+(y+iy)*HDWidth+sx;
+                    const uint32_t *p=dock+MIN(HDHeight-2,MAX(0,y+iy))*HDWidth+sx;
                     unsigned fx=(unsigned)((dx-ix)*256),fy=(unsigned)((dy-iy)*256);
                     uint32_t top=dockLerp(p[0],p[1],fx);
                     uint32_t bottom=dockLerp(p[HDWidth],p[HDWidth+1],fx);
@@ -2169,6 +2439,34 @@ static NSString *portTitle(Machine *m,int port){
     return [NSString stringWithCString:str(L(A4-0x36de +64*port)) encoding:NSISOLatin1StringEncoding];
 }
 
+static NSString *companyCash(Game *g){
+    Machine *m=&g->cpu;
+    int64_t dollars=(int32_t)L(g->scene->company+0x2c)*1000LL;
+    return ledgerAmount([NSString stringWithFormat:@"$ %lld",dollars],g->german);
+}
+
+static BOOL companyHeader(CGContextRef ctx,Game *g,NSString *text,CGRect rect){
+    Machine *m=&g->cpu;
+    uint32_t owner=g->scene->company;
+    if(!owner)return NO;
+    NSRange cash=[text rangeOfString:g->german?@" Mio$:":@" Million$:" options:NSBackwardsSearch];
+    if(cash.location==NSNotFound)return NO;
+    NSString *company=[NSString stringWithCString:str(owner+0x1c) encoding:NSISOLatin1StringEncoding];
+    int port=B(owner+0x28);
+    if(!company||port<1||port>PortCount)return NO;
+    NSString *city=portTitle(m,port);
+    NSString *prefix=[NSString stringWithFormat:@"%@ %.3s: ",company,city.UTF8String];
+    if(![text hasPrefix:prefix]||cash.location<=prefix.length)return NO;
+    NSString *ships=[text substringWithRange:NSMakeRange(prefix.length,cash.location-prefix.length)];
+    NSString *name=[NSString stringWithFormat:@"%@  ·  %@  ·  %@",company,city,gameText(ships)];
+    CGRect left,right;
+    CGRectDivide(rect,&right,&left,97,CGRectMaxXEdge);
+    left.size.width-=5;
+    rowText(ctx,name,left,9.5,0xfff9ec,NO,NO);
+    rowText(ctx,companyCash(g),right,9.6,0xfff9ec,YES,YES);
+    return YES;
+}
+
 // Classic formats the three port fields with %3.3s into small stack buffers.
 // Expand them only at draw time, leaving the original buffers and UI intact.
 static NSString *shipInfoLine(Machine *m,NSString *text,int row){
@@ -2265,10 +2563,56 @@ static void instrumentFrame(CGContextRef ctx,CGRect box,CGImageRef *cache,BOOL a
     CGContextRestoreGState(ctx);
 }
 
+// Follow the raft's own fixed-point drift, independent of the player's ship.
+// Keep the reflective bands and inflatable collar inside its 11-pixel footprint.
+static void drawLifeRaft(CGContextRef ctx,Manoeuvre pose){
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx,pose.raftX+0.5,pose.raftY+0.5);
+    CGContextSetLineJoin(ctx,kCGLineJoinRound);
+    CGContextSetLineCap(ctx,kCGLineCapRound);
+    CGPoint rim[]={{-2,-4.25},{2,-4.25},{4.25,-2},{4.25,2},
+                   {2,4.25},{-2,4.25},{-4.25,2},{-4.25,-2}};
+    CGContextSaveGState(ctx);
+    castShadow(ctx,0.2,0.55,0.5,0.85);
+    CGContextAddLines(ctx,rim,8);CGContextClosePath(ctx);
+    fill(ctx,0x42321e);stroke(ctx,0x382012,2.4);
+    CGContextDrawPath(ctx,kCGPathFillStroke);
+    CGContextRestoreGState(ctx);
+    for(int i=0;i<3;i++){
+        CGContextAddLines(ctx,rim,8);CGContextClosePath(ctx);
+        stroke(ctx,(unsigned[]){0xd26605,0xffbb0b,0xffea65}[i],2.1-0.68*i);
+        CGContextStrokePath(ctx);
+        CGContextTranslateCTM(ctx,0,-0.13);
+    }
+    CGContextTranslateCTM(ctx,0,0.39);
+    CGContextSaveGState(ctx);
+    for(int i=0;i<4;i++){
+        fill(ctx,0x4e3019);CGContextFillRect(ctx,CGRectMake(-0.74,-5.34,1.48,2.13));
+        fill(ctx,0xfffce4);CGContextFillRect(ctx,CGRectMake(-0.44,-5.22,0.88,1.9));
+        stroke(ctx,0x89550d,0.24);lineSegment(ctx,2.31,-5,1.57,-3.38);
+        CGContextRotateCTM(ctx,M_PI_2);
+    }
+    CGContextRestoreGState(ctx);
+    // Seated survivor in an orange life jacket, signalling with both arms.
+    rounded(ctx,CGRectMake(-1.32,-0.38,2.64,2.35),0.7,0xff670e,0x1f1810);
+    CGFloat signal=0.46*sin(pose.elapsed*(2*M_PI/54.));
+    for(int side=-1;side<=1;side+=2){
+        stroke(ctx,0xffb05c,0.7);lineSegment(ctx,side,0.2,2*side,-1.62+signal);
+        stroke(ctx,0xfff7ca,0.42);lineSegment(ctx,side*0.68,0.63,side*0.68,1.33);
+    }
+    fill(ctx,0xffc28b);CGContextFillEllipseInRect(ctx,CGRectMake(-0.98,-1.66,1.96,2.04));
+    fill(ctx,0x271912);CGContextFillEllipseInRect(ctx,CGRectMake(-0.9,-1.25,1.8,1.55));
+    CGContextRestoreGState(ctx);
+}
+
 // The glass is placed by the individual harbour layout. Keep the two
 // bulbs and the digital readout on the same 50 Hz clock as the manoeuvre.
 static void drawHourglass(CGContextRef ctx,Manoeuvre m,CGImageRef *frames){
-    if(!m.limit||m.timerX<0||m.timerY<0||m.timerX>WIDTH-25||m.timerY>HEIGHT-48)return;
+    if(!m.limit||(unsigned)m.timerX>=WIDTH||(unsigned)m.timerY>=HEIGHT)return;
+    // Some original layouts put the last rows below the visible bitmap.
+    m.timerX=MIN(m.timerX,WIDTH-25);
+    m.timerY=MIN(m.timerY,HEIGHT-48);
+    if(m.timerY+48>75)m.timerX=MIN(m.timerX,275-25-2);
     unsigned left=m.limit-MIN(m.elapsed,m.limit);
     CGFloat remaining=(CGFloat)left/m.limit;
     unsigned seconds=(left+49)/50;
@@ -2504,7 +2848,8 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     CGImageRef portImage,harbourShip,helmFrame,timerFrames[2],consoleSource,consolePlate;
     int consoleState,hoveredPort;
     Artwork art[PictureCount],globeAtlas,water,quay;
-    Artwork rescues[5],cabin;
+    CGImageRef rescues[5];
+    Artwork cabin;
     Piece docks[DockCount];
     uint8_t dockIndex[PixelCount];
     CGImageRef sinkingHull,dolphin;
@@ -2515,6 +2860,7 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     CGContextRef ctx;
     uint32_t *surface;
     uint32_t *harbourBase,*cachedTile[PixelCount];
+    uint32_t seaKey;
     uint32_t fallback[PixelCount];
     uint32_t oldFrame[PixelCount];
     uint8_t indices[PixelCount];
@@ -2533,7 +2879,11 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     CGPoint globeCenter;
     BOOL valid,signVisible;
     int signX,signY,lastFloor,lastOpening;
-    unsigned dockAge,manoeuvreTick,dayStep;
+    unsigned dockAge,manoeuvreTick,eventTick,dayStep;
+    uint32_t lastCash;
+    CGImageRef eventFrame;
+    CGRect eventBox;
+    BOOL eventAlert;
 }
 - (instancetype)initWithResources:(const char *)resource german:(BOOL)german{
     if(!(self=[super init]))return nil;
@@ -2599,15 +2949,13 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         cabin=renderImage(interior,50,54,space,0);
         if(interior)CGImageRelease(interior);
     }
-    if(needed[11]&&!rescues[0].data){
+    if(needed[11]&&!rescues[0]){
         for(int i=0;i<5;i++){
-            CGImageRef figure=imageFile(folder,[NSString stringWithFormat:@"events/rescue-%d.png",i]);
-            rescues[i]=renderImage(figure,29,17,space,0);
-            if(figure)CGImageRelease(figure);
+            rescues[i]=imageFile(folder,[NSString stringWithFormat:@"events/rescue-%d.png",i]);
         }
     }
     if(!needed[12]&&harbourBase){
-        free(harbourBase);harbourBase=NULL;
+        free(harbourBase);harbourBase=NULL;seaKey=0;
         memset(cachedTile,0,sizeof(cachedTile));
     }
     if(needed[12]&&!water.data){
@@ -2626,11 +2974,12 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     free(surface);free(harbourBase);
     free(globeAtlas.data);
     free(water.data);free(quay.data);free(cabin.data);
-    for(int i=0;i<5;i++)free(rescues[i].data);
+    for(int i=0;i<5;i++)if(rescues[i])CGImageRelease(rescues[i]);
     if(sinkingHull)CGImageRelease(sinkingHull);
     if(dolphin)CGImageRelease(dolphin);
     for(int i=0;i<DockCount;i++)free(docks[i].image.data);
     if(harbourShip)CGImageRelease(harbourShip);
+    if(eventFrame)CGImageRelease(eventFrame);
     if(helmFrame)CGImageRelease(helmFrame);
     if(consoleSource)CGImageRelease(consoleSource);
     if(consolePlate)CGImageRelease(consolePlate);
@@ -2646,7 +2995,7 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     if(signVisible&&(!art[9].data||!art[34].data))return NO;
     if(signVisible){
         memcpy(surface,art[9].data,HDWidth*HDHeight*4);
-        drawDockWater(surface,art[9].data,dockAge);
+        drawWater(surface,art[9].data,dockAge,9);
         // The quay spans rows 186..195. Align the visible brass foot,
         // not a transparent canvas margin, to the middle of those stones.
         int w=art[34].width*HDScale,h=art[34].height*HDScale;
@@ -2780,6 +3129,19 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         if(p.w<45||(p.w==WIDTH&&p.h>=HEIGHT-5))continue;
         int middle=(p.y+p.h/2)*WIDTH+p.x+p.w/2;
         int asset=layer->cells[middle].picture-1;
+        // The flag scene has a single message with six bitmap text fragments.
+        if(asset==18&&p.x==10&&p.y==40&&p.w==141&&p.h==141){
+            panelStyle[i]=PanelPiracy;
+            continue;
+        }
+        // The globe, sale, and mortgage pickers share this footer. If
+        // only the return button exists there is no ship to select.
+        uint32_t first=L(WINDOW+62);
+        if(p.x==60&&p.y==185&&p.w==256&&p.h==15&&p.pen==2&&
+           first&&!L(first)&&W(first+38)==1&&(W(first+8)==48||W(first+8)==33)){
+            panelStyle[i]=PanelEmptyFleet;
+            continue;
+        }
         if(asset==5&&p.x==124&&p.y==188&&p.w==WIDTH-124&&p.h==12){
             panelStyle[i]=PanelOfficeStatus;
             continue;
@@ -2801,11 +3163,41 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
 
 - (void)paintBase:(Game *)g canvas:(Canvas *)canvas raw:(const uint32_t *)frame {
     [self prepareOverlays:g canvas:canvas];
+    int event=canvas->cells[0].picture-1;
+    if((event==10||event==16||event==20)&&art[event].data&&canvas->cells[PixelCount-1].picture==event+1){
+        memcpy(surface,art[event].data,HDWidth*HDHeight*sizeof(*surface));
+        drawWater(surface,art[event].data,g->frame,event);
+        if(event==10)drawCastaway(ctx,canvas,rescues);
+        if(event==20)stormRain(ctx,g->frame);
+        return;
+    }
+    BOOL harbour=canvas->cells[50*WIDTH+50].picture==13;
+    size_t bytes=HDWidth*HDHeight*sizeof(*surface);
+    if(harbour&&!harbourBase)harbourBase=malloc(bytes);
+    if(harbour&&harbourBase&&water.data){
+        SeaMaterial material;
+        uint32_t layout=seaLayout(&g->cpu,&material);
+        if(layout!=seaKey){
+            // The same backing store serves both harbours and offshore fields.
+            memset(cachedTile,0,sizeof(cachedTile));
+            seaKey=0;
+            if(layout){
+                SeaField field={.material=material};
+                if(seaContours(&g->cpu,layout,&field)&&renderSeaField(harbourBase,water,&field))
+                    seaKey=layout;
+            }
+        }
+        if(seaKey){
+            memcpy(surface,harbourBase,bytes);
+            return;
+        }
+    }
     uint32_t palette[32];
     for(int i=0;i<32;i++){
         int v=g->colors[i];
         palette[i]=recolor(rgba(((v>>8)&15)*17,((v>>4)&15)*17,(v&15)*17));
     }
+    BOOL rescue=harbour&&g->scene->manoeuvre.rescue;
     BOOL telex=isTelex(canvas),vesselPen[32]={0};
     for(int k=0;k<g->scene->vesselCount;k++)vesselPen[g->scene->vessels[k].pen&31]=YES;
     if(globeVisible&&
@@ -2865,25 +3257,11 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         BOOL waterTile=id==12&&cell.uv%WIDTH>=198&&cell.uv%WIDTH<262&&cell.uv/WIDTH>=124&&cell.uv/WIDTH<156;
         // The game paints the ground, berth marker and ship over the sea
         // tile. Only the water and the moving hull need the water texture.
-        BOOL sea=(ink>=8&&ink<=15)||ink==2||ink==21||ink==1||ink==7;
-        if(id==11){
-            Artwork landscape=art[10];
-            Artwork piece={0};
-            int u=cell.uv%WIDTH,t=cell.uv/WIDTH;
-            if(t>=16&&t<113){
-                int pose=(t-16)/20;
-                piece=rescues[pose];
-                u-=6;t-=16+pose*20;
-            }
-            source[i]=artPixel(piece,u,t);
-            stride[i]=piece.width*HDScale;
-            underlay[i]=artPixel(landscape,x,y);
-            underStride[i]=HDWidth;
-            if(!source[i]){
-                source[i]=underlay[i];stride[i]=HDWidth;
-                underlay[i]=NULL;
-            }
-        }else if(waterTile&&sea&&water.data){
+        BOOL sea=(ink>=8&&ink<=15)||(ink==5&&g->scene->manoeuvre.limit)||ink==2||ink==21||ink==1||ink==7;
+        if(id==11&&art[10].data){
+            source[i]=artPixel(art[10],x,y);
+            stride[i]=HDWidth;
+        }else if((rescue||(waterTile&&sea))&&water.data){
             source[i]=artPixel(water,x%64,y%32);
             stride[i]=water.width*HDScale;
         }else if(id==12&&quay.data&&(!waterTile||ink==30||ink==31)){
@@ -2932,9 +3310,6 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     // Each manoeuvre advances at 50 Hz. Reuse the already composited
     // tiles of the fixed quay and water. The berth, boat and gauges
     // remain live. A tile's backing texture is fixed by its screen x/y.
-    BOOL harbour=canvas->cells[50*WIDTH+50].picture==13;
-    size_t bytes=HDWidth*HDHeight*sizeof(*surface);
-    if(harbour&&!harbourBase)harbourBase=malloc(bytes);
     uint32_t *base=harbour&&harbourBase?harbourBase:surface;
     for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++){
         int i=y*WIDTH+x;
@@ -3143,6 +3518,12 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
                 CGRect swatch=CGRectInset(CGRectMake(key.x,key.y,key.w,key.h),1.2,1.3);
                 rounded(ctx,swatch,1,paletteRGB(g->colors[key.pen&31]),0xfff3d9);
             }
+        }else if(panelStyle[i]==PanelEmptyFleet){
+            unsigned ink=office==OfficePositions?0x192316:0xfff3d9;
+            words(ctx,g->german?@"Ihre Flotte ist noch leer.":@"No ships in your fleet",
+                  CGRectMake(20,77,280,22),13,ink,YES);
+            words(ctx,g->german?@"Beim Schiffsmakler können Sie ein Schiff kaufen.":@"You can buy a ship from the broker.",
+                  CGRectMake(20,102,280,17),9.6,ink,YES);
         }else if(office==OfficePositions&&panelStyle[i]==PanelStrip){
             tintedPanel(ctx,CGRectInset(box,0,0.65),g->colors[p.pen&31]);
         }else if(office==OfficeAccounts&&(p.pen==2||p.pen==3||p.pen==4||p.pen==16)){
@@ -3152,6 +3533,20 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
             if(p.x==100&&p.y==40)box=CGRectMake(100,p.y,127,p.h);
             tintedPanel(ctx,box,g->colors[p.pen]);
             if(p.pen==2)ledgerRules(ctx,p);
+        }else if(panelStyle[i]==PanelPiracy){
+            // Keep the bottom edge and the original OK gadget in place.
+            box.origin.y=CGRectGetMaxY(box)-88;
+            box.size.height=88;
+            panelFrame(ctx,box,YES);
+            CGFloat x=box.origin.x+9,y=box.origin.y,w=box.size.width-18;
+            rowText(ctx,g->german?@"Piratenüberfall":@"Pirate attack",
+                    CGRectMake(x,y+6,w,16),11.8,0xffd18a,YES,NO);
+            stroke(ctx,0xba8455,0.34);
+            lineSegment(ctx,x,y+26,x+w,y+26);
+            rowText(ctx,g->german?@"Die Crew blieb unverletzt.":@"The crew was unharmed.",
+                    CGRectMake(x,y+31,w,14),9.2,0xfff3dd,NO,NO);
+            rowText(ctx,g->german?@"Die Ladung wurde gestohlen.":@"The cargo was stolen.",
+                    CGRectMake(x,y+46,w,14),9.2,0xfff3dd,NO,NO);
         }else if(panelStyle[i]==PanelOfficeStatus){
             button(ctx,officeStatusRect(p),0x20435b,0xc69b56);
         }else if(panelStyle[i]==PanelNotice){
@@ -3161,7 +3556,8 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         }else if(panelStyle[i]==PanelStrip){
             if(broker==BrokerFloors&&p.x==80){
                 CGRect row=floorButton((p.y-55)/FloorPitch);
-                floorFace(ctx,CGRectMake(p.x,row.origin.y,p.w,row.size.height),NO,NO);
+                BOOL down=g->pressed&&word(&g->cpu,g->pressed+6)==p.y+1;
+                floorFace(ctx,CGRectMake(p.x,row.origin.y,p.w,row.size.height),NO,down);
                 continue;
             }
             if((broker==BrokerOffers&&p.x==30)||(broker==BrokerHighTech&&p.x==230)){
@@ -3175,13 +3571,24 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
             if(p.h<64&&p.y>4&&p.y+p.h<HEIGHT-4)box=CGRectInset(box,-2,-2);
             if(p.y+p.h==HEIGHT)box.size.height-=1;
             if(broker==BrokerFloors&&p.x==30&&p.y==50)floorPlate(ctx,floorPanel());
-            else panelFrame(ctx,box,g->colors[p.pen&31]==0xf00);
+            else if(eventTick){
+                // Reuse the expensive blurred bezel while the waves move.
+                BOOL alert=g->colors[p.pen&31]==0xf00;
+                if(eventFrame&&(alert!=eventAlert||!CGRectEqualToRect(box,eventBox))){
+                    CGImageRelease(eventFrame);eventFrame=NULL;
+                }
+                eventBox=box;eventAlert=alert;
+                instrumentFrame(ctx,box,&eventFrame,alert);
+                if(alert&&layer->cells[0].picture==21)stormRim(ctx,box,g);
+            }else panelFrame(ctx,box,g->colors[p.pen&31]==0xf00);
         }
     }
 }
 - (void)harbour:(Game *)g {
     Scene *scene=g->scene;
     Manoeuvre pose=scene->manoeuvre;
+    if(pose.rescue)drawLifeRaft(ctx,pose);
+    else if(pose.limit)drawManoeuvreGoal(ctx,&g->cpu);
     if(pose.bow>pose.stern&&harbourShip){
         CGContextSaveGState(ctx);
         CGContextTranslateCTM(ctx,pose.x+0.5,pose.y+0.5);
@@ -3202,7 +3609,6 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     fill(ctx,0x9db4be);
     CGContextFillRect(ctx,CGRectMake(283,191.5,28,1));
     button(ctx,CGRectMake(MAX(282,MIN(312,scene->rudder))-2.3,188,4.6,8),0xb78337,0xffdca4);
-    rounded(ctx,CGRectMake(257,0.5,62,11.5),1.5,0x102637,0xe4b062);
 }
 - (void)controls:(Game *)g captain:(BOOL)captain {
     Machine *m=&g->cpu;
@@ -3230,6 +3636,7 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
                 box=fuelButton(box);
                 face=g->pressed==p?0x085b60:0x183eaf;
             }
+            if(W(p+38)==300)box=stormChoice(m,canvas(g,L(SCREEN+0x244)),p,box);
             button(ctx,box,face,chosen?0xffbe61:0xc69b56);
             if(!L(L(p+26)+12)&&w<16&&h<16){
                 rounded(ctx,CGRectInset(box,2,2),1,0x0a1f2e,0xffcf81);
@@ -3256,7 +3663,12 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
             rounded(ctx,box,1.3,shipMarket?0x05387a:0x051621,selected?0x69ede6:0xe4b368);
             uint32_t si=L(p+34);
             NSString *value=[NSString stringWithCString:str(L(si)) encoding:NSISOLatin1StringEncoding];
-            drawTextLine(ctx,value?:@"",CGRectInset(box,3,0),MIN(8.5,h*0.66),0xffefcf,NO,selected?W(si+8):-2,NO);
+            BOOL replace=selected&&g->replaceNumber;
+            if(replace){
+                fill(ctx,0x14637d);
+                CGContextFillRect(ctx,CGRectInset(box,1.3,1.3));
+            }
+            drawTextLine(ctx,value?:@"",CGRectInset(box,3,0),MIN(8.5,h*0.66),0xffefcf,NO,selected&&!replace?W(si+8):-2,NO);
         }
     }
 }
@@ -3271,7 +3683,7 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         Label *s=g->scene->labels+i-1;
         if(!visibility[i]||s->x<0||s->y<0||s->x>=WIDTH||s->y>=HEIGHT)continue;
         int owner=canvas->cells[s->y*WIDTH+s->x].panel;
-        if(noticePanel&&owner==noticePanel)continue;
+        if(panelStyle[owner]==PanelEmptyFleet||panelStyle[owner]==PanelPiracy||(noticePanel&&owner==noticePanel))continue;
         if(marketNotice&&owner&&(g->scene->panels[owner-1].pen==14||g->scene->panels[owner-1].y==185))continue;
         if(bridge&&s->y>=180)continue;
         if(telex&&s->y>=54&&s->y<144&&s->h==8)continue;
@@ -3301,6 +3713,57 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
             continue;
         }
         if([v isEqualToString:@"ok"])v=@"OK";
+        if(!unicodeGame()&&s->h==13&&(office==OfficeAccounts||panelStyle[owner]==PanelDialog||(L(WINDOW+62)&&W(L(WINDOW+62)+38)==301))){
+            if([v isEqualToString:@"ja"])v=@"Ja";
+            if([v isEqualToString:@"nein"])v=@"Nein";
+            if([v isEqualToString:@"yes"])v=@"Yes";
+            if([v isEqualToString:@"no"])v=@"No";
+            if([v isEqualToString:@"Please choose and action:"])v=@"Choose an action";
+            if([v isEqualToString:@"Wieviel?"])v=@"Wie viel?";
+            if([v isEqualToString:@"Ein/Ausgaben"])v=@"Ein- und Ausgaben";
+            if([v isEqualToString:@"löschen"])v=@"Löschen";
+            if([v isEqualToString:@"GUV"])v=@"Gewinn und Verlust";
+            if([v isEqualToString:@"Vermögen Gesamt:"])v=@"Gesamtvermögen:";
+            if([v isEqualToString:@"Ausgaben Zinsen:"])v=@"Zinsaufwand:";
+            if([v isEqualToString:@"Ausgaben allgemein:"])v=@"Allgemeine Ausgaben:";
+            if([v isEqualToString:@"Info Schiffe; Tonnage:"])v=@"Flotte und Tonnage";
+            if([v isEqualToString:@"Ship information; Tonnage:"])v=@"Fleet and tonnage";
+            if([v isEqualToString:@"of whom:"])v=@"Breakdown";
+        }
+        if(panelStyle[owner]==PanelDialog){
+            Panel panel=g->scene->panels[owner-1];
+            // Setup prompts have their own frames, separate from the choices.
+            if(panel.x==60&&panel.w==201&&panel.pen==8){
+                BOOL de=g->german;
+                if(panel.y==40&&panel.h==41){
+                    BOOL duration=!strcmp(s->text,str(localized(g,0x10116)));
+                    BOOL difficulty=!strcmp(s->text,str(localized(g,0x10162)));
+                    if(duration||difficulty){
+                        NSString *prompt=duration?(de?@"Spieldauer wählen":@"Choose the game duration"):
+                                                  (de?@"Schwierigkeitsgrad wählen":@"Choose a difficulty level");
+                        words(ctx,prompt,CGRectMake(68,40,185,41),11.5,0xffe6ae,YES);
+                        continue;
+                    }
+                    if(!strcmp(s->text,str(localized(g,0x1012f)))||!strcmp(s->text,str(localized(g,0x1017a))))continue;
+                }
+                if(panel.y==40&&panel.h==61){
+                    if(s->y==46){
+                        words(ctx,de?@"Wie viele Spieler?":@"How many players?",CGRectMake(68,51,185,20),11.5,0xffe6ae,YES);
+                        words(ctx,de?@"Jeder Spieler führt eine Reederei.":@"Each player runs a shipping company.",CGRectMake(68,72,185,15),9.3,0xfff6df,YES);
+                    }
+                    continue;
+                }
+                if(panel.y==120&&panel.h==31){
+                    if(s->y==121)words(ctx,de?@"Spieler":@"Players",CGRectMake(67,120,59,31),9.4,0xfff6df,YES);
+                    continue;
+                }
+                if(panel.y==35&&panel.h==62){
+                    if(s->y==46)words(ctx,v,CGRectMake(68,44,185,20),11.4,0xffe6ae,YES);
+                    if(s->y==61)words(ctx,de?@"Geben Sie Ihren Namen und die Firma an.":@"Enter your name and company.",CGRectMake(68,66,185,19),9,0xfff6df,YES);
+                    continue;
+                }
+            }
+        }
         CGRect rect=CGRectMake(s->x,s->y,MIN(WIDTH-s->x,s->w),s->h);
         BOOL center=NO;
         unsigned ink=0xffefcf;
@@ -3314,6 +3777,7 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
                 lineSegment(ctx,163,s->y+3.5,303,s->y+3.5);
                 CGContextRestoreGState(ctx);
             }else{
+                if(paper&&s->y==61&&g->scene->company&&[v hasPrefix:@"$"])v=companyCash(g);
                 rect.size.width=(paper?128:308)-rect.origin.x;
                 words(ctx,v,rect,paper?6.65:6.55,paper?0x14191c:0xf1efdc,NO);
             }
@@ -3344,7 +3808,8 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
             field=(W(p+16)&7)==4&&s->x==x+3&&s->y==y+2;
             if((W(p+16)&7)==1){
                 center=YES;
-                rect=CGRectInset(brokerControl(broker,CGRectMake(x,y,w,h)),1.25,0);
+                CGRect bounds=stormChoice(m,canvas,p,CGRectMake(x,y,w,h));
+                rect=CGRectInset(brokerControl(broker,bounds),1.25,0);
             }
             break;
         }
@@ -3355,6 +3820,31 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
             words(ctx,v,CGRectInset(box,3,0),9.35,0xfff5dc,NO);
             continue;
         }
+        if(canvas->cells[0].picture==21&&s->y>=15&&s->color==1){
+            if(panelStyle[owner]==PanelDialog){
+                Panel p=g->scene->panels[owner-1];
+                BOOL headline=s->y==p.y+5;
+                if(headline&&!strcmp(s->text,str(localized(g,0x1eacc))))v=g->german?@"Sturmwarnung":@"Storm warning";
+                if(!strcmp(s->text,str(localized(g,0x1ead8))))v=g->german?@"Auf Ihrer Route zieht ein Sturm auf.":@"A storm lies ahead.";
+                if(!g->german&&[v isEqualToString:@"has suffered damaged."])v=@"has suffered damage.";
+                if(!g->german&&!unicodeGame()){
+                    if([v hasPrefix:@"time to round: "])v=[@"Detour: " stringByAppendingString:[v substringFromIndex:@"time to round: ".length]];
+                    if([v hasPrefix:@"state: "])v=[@"Condition: " stringByAppendingString:[v substringFromIndex:@"state: ".length]];
+                }
+                rect.size.width=p.x+p.w-s->x-10;
+                rowText(ctx,v,rect,headline?10.8:9.8,stormInk(g),headline,NO);
+                continue;
+            }
+            if(center){
+                ink=stormInk(g);
+                if(!g->german&&!unicodeGame()){
+                    if([v isEqualToString:@"round"])v=@"Go around";
+                    if([v isEqualToString:@"pass through"])v=@"Sail through";
+                }
+            }
+        }
+        if(center&&[languageCode() isEqualToString:@"el"]&&[v.lowercaseString isEqualToString:@"info"])
+            v=@"Πληρ.";
         if(broker!=BrokerNone){
             BOOL caption=broker==BrokerFloors&&s->x==85&&s->y>=57;
             BOOL price=(broker==BrokerOffers&&s->x==33)||(broker==BrokerHighTech&&s->x==233);
@@ -3377,7 +3867,9 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         }
         if(canvas->cells[50*WIDTH+50].picture==13&&s->x+s->w>=WIDTH-6&&s->y<3){
             center=YES;
-            rect=CGRectMake(258,1,60,10);
+            // Only draw the plaque for a real name, above berths at y=11.
+            rounded(ctx,CGRectMake(257,0.5,62,9.5),1.5,0x102637,0xe4b062);
+            rect=CGRectMake(258,0.5,60,9.5);
         }
         if(signVisible&&s->y<20){
             if(s->y<8)panelFrame(ctx,CGRectMake(48,0.5,224,20.5),NO);
@@ -3391,9 +3883,66 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
         // Use the actual field, not the low Classic text origin, to
         // centre the ink. Keep free-standing paragraph lines independent.
         if(!center){
+            if(panelStyle[owner]==PanelDialog){
+                Panel p=g->scene->panels[owner-1];
+                if(p.x==10&&p.y==90&&s->x==31&&(s->y==101||s->y==116)){
+                    rowText(ctx,v,CGRectMake(31,s->y,101,13),9.8,ink,s->y==101,NO);
+                    continue;
+                }
+                if(p.x==120&&p.y==28&&s->x==124){
+                    // The repair prompt used to run into the bottom bevel.
+                    if(!unicodeGame()&&s->y>=113){
+                        if(s->y==113)rowText(ctx,g->german?@"Reparaturumfang":@"Repair by",
+                            CGRectMake(128,113,98,13),9.4,ink,YES,NO);
+                        continue;
+                    }
+                    if(g->german&&s->y==61&&[v hasPrefix:@"Kosten: $ "]){
+                        NSString *amount=[v componentsSeparatedByString:@" "][2];
+                        v=[NSString stringWithFormat:@"Pro Prozentpunkt: %@",ledgerAmount([@"$ " stringByAppendingString:amount],YES)];
+                    }
+                    if(g->german&&s->y==76&&[v hasPrefix:@"Maximal: $ "])
+                        v=[@"Vollreparatur: " stringByAppendingString:ledgerAmount([v substringFromIndex:9],YES)];
+                    rect=CGRectMake(128,s->y<=76?s->y+4:s->y-4,s->y<=76?174:97,13);
+                    rowText(ctx,v,rect,9.3,ink,s->y==31,NO);
+                    continue;
+                }
+                if(p.x==60&&p.y==38&&s->x==81){
+                    // The status-dependent percentage sets the borrowing
+                    // limit against net worth. Interest has its own row.
+                    if(!unicodeGame()){
+                        NSString *prefix=g->german?@"Maximal: $":@"Maximum: $";
+                        if([v hasPrefix:prefix]){
+                            NSString *amount=[@"$ " stringByAppendingString:[v substringFromIndex:prefix.length]];
+                            v=[(g->german?@"Maximal: ":@"Maximum: ") stringByAppendingString:ledgerAmount(amount,g->german)];
+                        }
+                        if([v hasSuffix:@" % vom Vermögen"]||[v hasSuffix:@"% o.p."]){
+                            int share=[[v stringByReplacingOccurrencesOfString:@"with " withString:@""] intValue];
+                            v=[NSString stringWithFormat:g->german?@"%d %% des Nettovermögens":@"%d%% of net worth",share];
+                        }
+                        if([v hasPrefix:@"interest:"])v=[v stringByReplacingOccurrencesOfString:@"interest:" withString:@"Interest:"];
+                        if([v hasPrefix:@"fee:"])v=[v stringByReplacingOccurrencesOfString:@"fee:" withString:@"Fee:"];
+                    }
+                    if([v isEqualToString:@"Obtain credit:"])v=@"Take out a loan";
+                    if([v isEqualToString:@"Repay credits:"])v=@"Repay a loan";
+                    if([v isEqualToString:@"how much repayment:"])v=@"Repayment amount";
+                    if([v isEqualToString:@"obtain how much?:"])v=@"Loan amount";
+                    if([v isEqualToString:@"wieviel tilgen:"])v=@"Tilgungsbetrag";
+                    if([v isEqualToString:@"wieviel aufnehmen:"])v=@"Kreditbetrag";
+                    BOOL unit=[v isEqualToString:@"1000$ *"];
+                    if(unit)v=g->german?@"1.000 $ ×":@"1 000 $ ×";
+                    rowText(ctx,v,CGRectMake(81,s->y+(unit?1:4),unit?50:158,13),9.6,ink,s->y==41,NO);
+                    continue;
+                }
+            }
             if(shipMarket&&!owner)ink=0x2d2018;
             if(shipMarket&&owner&&g->scene->panels[owner-1].pen==14){
                 ink=0x2d2018;
+                if(g->german&&s->x==31){
+                    if([v hasPrefix:@"MP-Freighter"])v=[v stringByReplacingOccurrencesOfString:@"MP-Freighter" withString:@"Mehrzweckfrachter"];
+                    if([v hasPrefix:@"Wieviel:"])v=[v stringByReplacingOccurrencesOfString:@"Wieviel:" withString:@"Wie viel?"];
+                    if([v isEqualToString:@"Taufen Sie das Schiff auf MS"])v=@"Schiffsname (MS)";
+                    if([v isEqualToString:@"Wollen Sie mehr anzahlen?"])v=@"Zusätzliche Anzahlung";
+                }
                 if(s->x==31&&s->y==86){
                     rowText(ctx,v,CGRectMake(31,86,273,13),10,ink,YES,NO);
                     continue;
@@ -3419,6 +3968,7 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
                 }
             }
             if(office==OfficeAccounts&&s->x==31&&s->y==32){
+                if(L(WINDOW+62)&&!L(L(WINDOW+62)))v=g->german?@"Vermögen und Verbindlichkeiten":@"Assets and liabilities";
                 words(ctx,v,CGRectMake(14,26,291,18),10.7,0xfff9ec,YES);
                 continue;
             }
@@ -3474,11 +4024,19 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
                     rect.size.width=WIDTH-s->x-4;
                     CGContextSaveGState(ctx);
                     castShadow(ctx,0.38,0.62,0.65,0.7);
-                    words(ctx,v,rect,MIN(9.8,p.h*0.66),0xfff9ec,NO);
+                    if(!companyHeader(ctx,g,v,rect))
+                        words(ctx,v,rect,MIN(9.8,p.h*0.66),0xfff9ec,NO);
                     CGContextRestoreGState(ctx);
                     continue;
                 }
                 rect.size.width=MAX(0,p.x+p.w-s->x-2);
+            }
+        }
+        if(!center&&s->x==3&&s->y==131&&panelStyle[owner]==PanelDialog){
+            Panel panel=g->scene->panels[owner-1];
+            if(panel.x==0&&panel.y==82&&panel.w==221){
+                rowText(ctx,v,CGRectMake(6,131,208,13),9.7,ink,NO,NO);
+                continue;
             }
         }
         if(!center&&s->y>=186&&s->x>120&&s->x<150&&s->w<100){
@@ -3515,10 +4073,14 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     BOOL bridge=layer->cells[10*WIDTH+10].picture==1;
     unsigned step=bridge?L(A4-0x6cae)%DayDivisions:0;
     int hover=bridge?hoverPort(g):0;
-    if(valid&&hover==hoveredPort&&dayStep==step&&manoeuvreTick==harbourTick&&lastPressed==g->pressed&&broker==layout&&dockAge==age&&!memcmp(raw,oldFrame,sizeof(oldFrame))&&
+    int event=layer->cells[0].picture-1;
+    unsigned seaTick=(event==10||event==16||event==20)?g->frame:0;
+    uint32_t cash=g->scene->company?L(g->scene->company+0x2c):0;
+    if(valid&&lastCash==cash&&seaTick==eventTick&&hover==hoveredPort&&dayStep==step&&manoeuvreTick==harbourTick&&lastPressed==g->pressed&&broker==layout&&dockAge==age&&!memcmp(raw,oldFrame,sizeof(oldFrame))&&
        lastFloor==g->scene->liftFloor&&lastOpening==g->scene->liftOpening&&
        signX==g->scene->signX&&signY==g->scene->signY&&signVisible==g->scene->signVisible)return;
     lastPressed=g->pressed;
+    lastCash=cash;
     broker=layout;
     office=officePage(g,layer);
     // The info sheet and the contract replace the offer buttons, but
@@ -3528,6 +4090,8 @@ static void counter(CGContextRef ctx,NSInteger n,CGFloat right){
     marketNotice=shipMarket&&firstControl&&W(firstControl+38)==301&&!L(firstControl);
     dockAge=age;
     manoeuvreTick=harbourTick;
+    eventTick=seaTick;
+    if(eventFrame&&!seaTick){CGImageRelease(eventFrame);eventFrame=NULL;}
     dayStep=step;
     hoveredPort=hover;
     lastFloor=g->scene->liftFloor;lastOpening=g->scene->liftOpening;
